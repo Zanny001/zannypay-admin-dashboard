@@ -115,8 +115,14 @@ export default function DashboardPage() {
                   />
                   <YAxis tickFormatter={formatCompactNaira} tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} width={56} />
                   <Tooltip
-                    formatter={(value: number) => [formatNaira(value), 'Volume']}
-                    labelFormatter={(d) => new Date(d).toLocaleDateString()}
+                    formatter={(value, name) => [
+                      formatNaira(typeof value === 'number' ? value : Number(value ?? 0)),
+                      String(name ?? 'Volume'),
+                    ]}
+                    labelFormatter={(label) => {
+                      const date = new Date(String(label ?? ''));
+                      return Number.isNaN(date.getTime()) ? String(label ?? '') : date.toLocaleDateString();
+                    }}
                     contentStyle={{ borderRadius: 10, border: 'none', fontSize: 12, boxShadow: '0 4px 16px rgba(0,0,0,0.12)' }}
                   />
                   <Area type="monotone" dataKey="volume" stroke="#D4A445" strokeWidth={2} fill="url(#volumeGradient)" />
@@ -140,7 +146,7 @@ export default function DashboardPage() {
                         <Cell key={c.category} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(value: number) => formatNaira(value)} contentStyle={{ borderRadius: 10, border: 'none', fontSize: 12 }} />
+                    <Tooltip formatter={(value) => formatNaira(typeof value === 'number' ? value : Number(value ?? 0))} contentStyle={{ borderRadius: 10, border: 'none', fontSize: 12 }} />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="mt-2 space-y-1.5">

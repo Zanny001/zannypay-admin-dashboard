@@ -6,8 +6,9 @@ import { isSameOriginRequest, forbiddenOriginResponse } from '@/lib/rate-limit';
 // (same-origin, cookie sent automatically) -> Nest backend (Authorization
 // header attached server-side from the httpOnly cookie). The browser
 // never holds or sends the access token itself.
-async function handle(req: NextRequest, params: { path: string[] }) {
-  const path = '/' + params.path.join('/');
+async function handle(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const { path: routePath } = await context.params;
+  const path = '/' + routePath.join('/');
   const search = req.nextUrl.search; // includes the leading "?" or is ""
   const method = req.method;
 
@@ -69,8 +70,8 @@ async function handle(req: NextRequest, params: { path: string[] }) {
   }
 }
 
-export async function GET(req: NextRequest, { params }: { params: { path: string[] } }) {
-  return handle(req, params);
+export async function GET(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  return handle(req, context);
 }
 export async function POST(req: NextRequest, { params }: { params: { path: string[] } }) {
   return handle(req, params);

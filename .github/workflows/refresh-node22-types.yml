@@ -1,0 +1,42 @@
+name: Refresh Node 22 type and patch dependency lockfiles
+
+on:
+  push:
+    branches:
+      - security/next15-app-router-upgrade
+
+permissions:
+  contents: write
+
+concurrency:
+  group: node22-types-refresh
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Align Node types and safe patch dependencies
+        run: |
+          npm install --save-dev --save-exact @types/node@22.20.7 @testing-library/jest-dom@7.0.1 postcss@8.5.30 autoprefixer@10.4.23
+      - name: Refresh Yarn lockfile
+        run: |
+          corepack enable
+          yarn install --non-interactive
+      - name: Commit generated lockfiles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json yarn.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: align Node 22 types and patch admin dependencies"
+            git push origin HEAD
+          fi

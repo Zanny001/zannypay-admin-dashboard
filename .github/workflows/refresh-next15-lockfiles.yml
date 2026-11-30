@@ -23,7 +23,7 @@ jobs:
       - name: Upgrade to patched Next.js 15 and React 19
         run: |
           npm install --save-exact next@15.5.29 react@19.3.1 react-dom@19.3.1 recharts@3.11.3 react-is@19.3.1 lucide-react@1.57.0
-          npm install --save-dev --save-exact eslint-config-next@15.5.29 @types/react@19.3.3 @types/react-dom@19.3.0
+          npm install --save-dev --save-exact eslint-config-next@15.5.29 @types/react@19.3.3 @types/react-dom@19.3.0 typescript@6.0.3
       - name: Refresh Yarn lockfile
         run: |
           corepack enable

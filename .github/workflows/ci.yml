@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, security/next15-app-router-upgrade]
   pull_request:
 
 jobs:

@@ -31,13 +31,14 @@ export function attachSessionCookie(response: NextResponse, token: string) {
 }
 
 export function clearSessionCookieOnResponse(response: NextResponse) {
-  response.cookies.set(SESSION_COOKIE, '', { httpOnly: true, path: '/', maxAge: 0 });
+  response.cookies.set(SESSION_COOKIE, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 });
   return response;
 }
 
 // Kept for any Server Action usage — NOT for Route Handlers (see above).
-export function setSessionCookie(token: string) {
-  cookies().set(SESSION_COOKIE, token, {
+export async function setSessionCookie(token: string) {
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -46,10 +47,12 @@ export function setSessionCookie(token: string) {
   });
 }
 
-export function clearSessionCookie() {
-  cookies().set(SESSION_COOKIE, '', { httpOnly: true, path: '/', maxAge: 0 });
+export async function clearSessionCookie() {
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 });
 }
 
-export function getSessionToken(): string | undefined {
-  return cookies().get(SESSION_COOKIE)?.value;
+export async function getSessionToken(): Promise<string | undefined> {
+  const cookieStore = await cookies();
+  return cookieStore.get(SESSION_COOKIE)?.value;
 }

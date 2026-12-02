@@ -30,7 +30,7 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Audit high and critical dependency advisories
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=high --fetch-timeout=60000 --fetch-retries=1
 
       - name: Lint
         run: yarn lint

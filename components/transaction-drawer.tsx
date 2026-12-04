@@ -42,7 +42,7 @@ export function TransactionDrawer({ txnId, onClose }: { txnId: string; onClose: 
 
   const t = data?.transaction;
   const amount = Number(t?.amount ?? 0);
-  const fee = Number(t?.fee ?? 0);
+  const providerFee = t?.providerFee == null ? null : Number(t.providerFee);
   const isDebit = t?.type === 'debit';
 
   return (
@@ -126,7 +126,8 @@ export function TransactionDrawer({ txnId, onClose }: { txnId: string; onClose: 
                   {(t.providerTransactionId || t.providerTransferId) && <div><dt className="text-slate-400 dark:text-slate-500">Provider transaction</dt><dd className="break-all tabular mt-0.5 text-slate-800 dark:text-slate-200">{t.providerTransactionId || t.providerTransferId}</dd></div>}
                   {t.providerLastCheckedAt && <div><dt className="text-slate-400 dark:text-slate-500">Last provider check</dt><dd className="mt-0.5 text-slate-800 dark:text-slate-200">{new Date(t.providerLastCheckedAt).toLocaleString()}</dd></div>}
                   {t.customerIdentifier && <div><dt className="text-slate-400 dark:text-slate-500">Customer identifier</dt><dd className="tabular mt-0.5 text-slate-800 dark:text-slate-200">{maskIdentifier(t.customerIdentifier)}</dd></div>}
-                  {isDebit && <div><dt className="text-slate-400 dark:text-slate-500">Total debited (recorded)</dt><dd className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">₦{(amount + fee).toLocaleString()}</dd></div>}
+                  {isDebit && <div><dt className="text-slate-400 dark:text-slate-500">Wallet debit (recorded)</dt><dd className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">₦{amount.toLocaleString()}</dd></div>}
+                  {providerFee != null && Number.isFinite(providerFee) && <div><dt className="text-slate-400 dark:text-slate-500">Provider fee (Paystack)</dt><dd className="mt-0.5 text-slate-800 dark:text-slate-200">₦{providerFee.toLocaleString()}</dd></div>}
                 </dl>
               </section>
 

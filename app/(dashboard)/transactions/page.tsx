@@ -181,7 +181,7 @@ export default function TransactionsPage() {
             placeholder="Search name, account, phone, recipient or reference…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && load()}
+            onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(1); } }}
             className="w-64 pl-8"
           />
         </div>

@@ -16,7 +16,7 @@ function maskIdentifier(value: unknown): string {
   const raw = String(value ?? '').trim();
   if (!raw) return '—';
   if (raw.includes('•')) return raw;
-  const digits = raw.replace(/\\D/g, '');
+  const digits = raw.replace(/\D/g, '');
   if (digits.length >= 7) {
     return '•'.repeat(Math.max(4, digits.length - 4)) + digits.slice(-4);
   }

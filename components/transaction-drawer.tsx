@@ -12,6 +12,20 @@ interface TxnDetail {
   reversedBy: any | null;
 }
 
+function maskIdentifier(value: unknown): string {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '—';
+  if (raw.includes('•')) return raw;
+  const digits = raw.replace(/\\D/g, '');
+  if (digits.length >= 7) {
+    return '•'.repeat(Math.max(4, digits.length - 4)) + digits.slice(-4);
+  }
+  if (raw.length > 4) {
+    return '•'.repeat(Math.max(4, raw.length - 4)) + raw.slice(-4);
+  }
+  return raw;
+}
+
 // Master audit, Section 6: previously a transaction row's two action
 // buttons (Flag/Reverse) WERE the entire investigative surface — no
 // detail view, no visibility into a reversal chain, nowhere to leave a
@@ -27,6 +41,9 @@ export function TransactionDrawer({ txnId, onClose }: { txnId: string; onClose: 
   }, [txnId]);
 
   const t = data?.transaction;
+  const amount = Number(t?.amount ?? 0);
+  const fee = Number(t?.fee ?? 0);
+  const isDebit = t?.type === 'debit';
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose}>
@@ -72,7 +89,11 @@ export function TransactionDrawer({ txnId, onClose }: { txnId: string; onClose: 
                 </div>
                 <div>
                   <dt className="text-slate-400 dark:text-slate-500">Account</dt>
-                  <dd className="tabular mt-0.5 text-slate-800 dark:text-slate-200">{t.user?.accountNumber}</dd>
+                  <dd className="tabular mt-0.5 text-slate-800 dark:text-slate-200">{maskIdentifier(t.user?.accountNumber)}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-400 dark:text-slate-500">Phone</dt>
+                  <dd className="tabular mt-0.5 text-slate-800 dark:text-slate-200">{maskIdentifier(t.user?.phone)}</dd>
                 </div>
                 <div>
                   <dt className="text-slate-400 dark:text-slate-500">Reference</dt>
@@ -91,6 +112,23 @@ export function TransactionDrawer({ txnId, onClose }: { txnId: string; onClose: 
                   <dd className="mt-0.5">{t.flagged ? <Badge tone="red">Yes</Badge> : <span className="text-slate-800 dark:text-slate-200">No</span>}</dd>
                 </div>
               </dl>
+
+              <section className="space-y-3 rounded-lg border border-slate-100 p-4 text-xs dark:border-slate-800">
+                <h4 className="font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Provider and settlement details</h4>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+                  {t.bank && <div><dt className="text-slate-400 dark:text-slate-500">Destination bank</dt><dd className="mt-0.5 text-slate-800 dark:text-slate-200">{t.bank}</dd></div>}
+                  {t.recipientAccount && <div><dt className="text-slate-400 dark:text-slate-500">Recipient / biller ID</dt><dd className="tabular mt-0.5 text-slate-800 dark:text-slate-200">{maskIdentifier(t.recipientAccount)}</dd></div>}
+                  {t.providerIdentifier && <div><dt className="text-slate-400 dark:text-slate-500">Service category</dt><dd className="mt-0.5 text-slate-800 dark:text-slate-200">{t.providerIdentifier}</dd></div>}
+                  {t.providerServiceId && <div><dt className="text-slate-400 dark:text-slate-500">Provider service</dt><dd className="mt-0.5 text-slate-800 dark:text-slate-200">{t.providerServiceId}</dd></div>}
+                  {t.providerVariationCode && <div><dt className="text-slate-400 dark:text-slate-500">Product variation</dt><dd className="mt-0.5 text-slate-800 dark:text-slate-200">{t.providerVariationCode}</dd></div>}
+                  {t.providerStatus && <div><dt className="text-slate-400 dark:text-slate-500">Provider status</dt><dd className="mt-0.5 text-slate-800 dark:text-slate-200">{t.providerStatus}</dd></div>}
+                  {t.providerRequestId && <div><dt className="text-slate-400 dark:text-slate-500">Provider request ID</dt><dd className="break-all tabular mt-0.5 text-slate-800 dark:text-slate-200">{t.providerRequestId}</dd></div>}
+                  {(t.providerTransactionId || t.providerTransferId) && <div><dt className="text-slate-400 dark:text-slate-500">Provider transaction</dt><dd className="break-all tabular mt-0.5 text-slate-800 dark:text-slate-200">{t.providerTransactionId || t.providerTransferId}</dd></div>}
+                  {t.providerLastCheckedAt && <div><dt className="text-slate-400 dark:text-slate-500">Last provider check</dt><dd className="mt-0.5 text-slate-800 dark:text-slate-200">{new Date(t.providerLastCheckedAt).toLocaleString()}</dd></div>}
+                  {t.customerIdentifier && <div><dt className="text-slate-400 dark:text-slate-500">Customer identifier</dt><dd className="tabular mt-0.5 text-slate-800 dark:text-slate-200">{maskIdentifier(t.customerIdentifier)}</dd></div>}
+                  {isDebit && <div><dt className="text-slate-400 dark:text-slate-500">Total debited (recorded)</dt><dd className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">₦{(amount + fee).toLocaleString()}</dd></div>}
+                </dl>
+              </section>
 
               {(data?.reversalOf || data?.reversedBy) && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs dark:border-amber-500/30 dark:bg-amber-500/10">

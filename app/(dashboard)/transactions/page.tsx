@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, FormEvent, useCallback, useMemo } from 'react';
+import { useEffect, useState, FormEvent, useCallback } from 'react';
 import { Download, Search, X, ArrowUpDown } from 'lucide-react';
 import { apiFetch, ClientApiError } from '@/lib/client-api';
 import { Card, Button, Select, Input, Badge, StatusBadge, ErrorBanner, EmptyState } from '@/components/ui';
@@ -17,6 +17,12 @@ interface TxnRow {
   amount: string | number;
   status: string;
   providerStatus?: string | null;
+  recipientAccount?: string | null;
+  bank?: string | null;
+  providerRequestId?: string | null;
+  providerTransactionId?: string | null;
+  providerTransferId?: string | null;
+  providerLastCheckedAt?: string | null;
   flagged: boolean;
   reference: string;
   createdAt: string;
@@ -24,14 +30,9 @@ interface TxnRow {
   user: { name: string; accountNumber: string; phone: string };
 }
 
-// Master audit, Section 6 (Transactions): "No search, no date range, no
-// pagination (every matching row loads in one shot), no sort, no export,
-// no drill-down, no bulk actions, no keyboard shortcuts, no chart." This
-// rewrite adds search, a date range, pagination, sort, CSV export (via
-// the backend's new /admin/transactions/export), a detail drawer, and
-// bulk flagging — all against the same /admin/transactions endpoint,
-// which already supported most of these filters server-side; this page
-// simply wasn't using them.
+// Transaction search, date filters, pagination and sorting are server-side so
+// operators can investigate the full transaction history, not only the first
+// batch returned by the API. The same filters are applied to CSV export.
 const PAGE_SIZE = 20;
 
 export default function TransactionsPage() {
@@ -61,63 +62,58 @@ export default function TransactionsPage() {
   const [paystackApprovalReference, setPaystackApprovalReference] = useState<string | null>(null);
   const [approvalNotice, setApprovalNotice] = useState<string | null>(null);
 
-  const buildParams = useCallback(() => {
-    const params = new URLSearchParams();
-    if (status) params.set('status', status);
-    if (flagged) params.set('flagged', flagged);
-    if (type) params.set('type', type);
-    return params;
+  const buildParams = useCallback(
+    (targetPage?: number, targetSortDesc = sortDesc, includePagination = true) => {
+      const params = new URLSearchParams();
+      if (status) params.set('status', status);
+      if (flagged) params.set('flagged', flagged);
+      if (type) params.set('type', type);
+      if (search.trim()) params.set('q', search.trim());
+      if (dateFrom) params.set('dateFrom', dateFrom);
+      if (dateTo) params.set('dateTo', dateTo);
+      params.set('sort', targetSortDesc ? 'desc' : 'asc');
+      if (includePagination) {
+        params.set('page', String(targetPage ?? page));
+        params.set('pageSize', String(PAGE_SIZE));
+      }
+      return params;
+    },
+    [status, flagged, type, search, dateFrom, dateTo, sortDesc, page],
+  );
+
+  const load = useCallback(
+    (targetPage = page, targetSortDesc = sortDesc) => {
+      setLoading(true);
+      setError(null);
+      const params = buildParams(targetPage, targetSortDesc);
+      apiFetch(`/admin/transactions?${params.toString()}`)
+        .then((data) => {
+          const rows: TxnRow[] = data.transactions || [];
+          setTxns(rows);
+          setTotal(Number(data.total ?? rows.length));
+          setPage(Number(data.page ?? targetPage));
+        })
+        .catch((err: ClientApiError) => setError(err.message))
+        .finally(() => setLoading(false));
+    },
+    [buildParams, page, sortDesc],
+  );
+
+  useEffect(() => {
+    setPage(1);
+    load(1);
+    // Search/date filters are intentionally submitted by the Filter action.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, flagged, type]);
-
-  const load = useCallback(() => {
-    setLoading(true);
-    const params = buildParams();
-    apiFetch(`/admin/transactions?${params.toString()}`)
-      .then((data) => {
-        let rows: TxnRow[] = data.transactions || [];
-        // Search, date range, and sort are applied client-side against the
-        // already-fetched page — the backend's /admin/transactions search
-        // covers status/flagged/type server-side (see AdminService.
-        // searchTransactions); a real high-volume deployment should push
-        // search/date filtering server-side too once transaction counts
-        // outgrow a single fetched batch, but for the scale this admin
-        // console operates at today this keeps the page responsive
-        // without a network round-trip on every keystroke.
-        if (search.trim()) {
-          const q = search.trim().toLowerCase();
-          rows = rows.filter(
-            (t) =>
-              t.title?.toLowerCase().includes(q) ||
-              t.reference?.toLowerCase().includes(q) ||
-              t.user?.name?.toLowerCase().includes(q) ||
-              t.user?.accountNumber?.includes(q)
-          );
-        }
-        if (dateFrom) rows = rows.filter((t) => new Date(t.createdAt) >= new Date(dateFrom));
-        if (dateTo) rows = rows.filter((t) => new Date(t.createdAt) <= new Date(dateTo + 'T23:59:59'));
-        rows = [...rows].sort((a, b) =>
-          sortDesc ? +new Date(b.createdAt) - +new Date(a.createdAt) : +new Date(a.createdAt) - +new Date(b.createdAt)
-        );
-        setTxns(rows);
-        setTotal(rows.length);
-        setPage(1);
-      })
-      .catch((err: ClientApiError) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [buildParams, search, dateFrom, dateTo, sortDesc]);
-
-  useEffect(load, [status, flagged, type]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleFilter(e: FormEvent) {
     e.preventDefault();
-    load();
+    setPage(1);
+    load(1);
   }
 
-  const pagedTxns = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return txns.slice(start, start + PAGE_SIZE);
-  }, [txns, page]);
-  const pageCount = Math.max(1, Math.ceil(txns.length / PAGE_SIZE));
+  const pagedTxns = txns;
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   async function toggleFlag(txn: TxnRow) {
     setBusyId(txn.id);
@@ -174,7 +170,7 @@ export default function TransactionsPage() {
     });
   }
 
-  const exportUrl = `/api/proxy/admin/transactions/export?${buildParams().toString()}`;
+  const exportUrl = `/api/proxy/admin/transactions/export?${buildParams(undefined, sortDesc, false).toString()}`;
 
   return (
     <div className="space-y-4">
@@ -182,10 +178,10 @@ export default function TransactionsPage() {
         <div className="relative">
           <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <Input
-            placeholder="Search name, account, reference…"
+            placeholder="Search name, account, phone, recipient or reference…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && load()}
+            onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(1); } }}
             className="w-64 pl-8"
           />
         </div>
@@ -214,7 +210,7 @@ export default function TransactionsPage() {
           <Button type="submit">Filter</Button>
         </form>
 
-        <Button variant="secondary" onClick={() => setSortDesc((s) => !s)} className="ml-auto">
+        <Button variant="secondary" onClick={() => { const next = !sortDesc; setSortDesc(next); setPage(1); load(1, next); }} className="ml-auto">
           <ArrowUpDown size={14} />
           {sortDesc ? 'Newest first' : 'Oldest first'}
         </Button>
@@ -346,9 +342,9 @@ export default function TransactionsPage() {
         <p>{total} matching transaction{total === 1 ? '' : 's'}{search || dateFrom || dateTo ? ' (filtered)' : ''}.</p>
         {pageCount > 1 && (
           <div className="flex items-center gap-2">
-            <Button variant="ghost" className="text-xs" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
+            <Button variant="ghost" className="text-xs" disabled={page <= 1} onClick={() => { const next = page - 1; setPage(next); load(next); }}>Previous</Button>
             <span>Page {page} of {pageCount}</span>
-            <Button variant="ghost" className="text-xs" disabled={page >= pageCount} onClick={() => setPage((p) => p + 1)}>Next</Button>
+            <Button variant="ghost" className="text-xs" disabled={page >= pageCount} onClick={() => { const next = page + 1; setPage(next); load(next); }}>Next</Button>
           </div>
         )}
       </div>

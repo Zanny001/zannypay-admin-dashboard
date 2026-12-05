@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ShieldCheck, ShieldOff, Monitor, Trash2 } from 'lucide-react';
 import { apiFetch, ClientApiError } from '@/lib/client-api';
 import { Card, CardHeader, Button, Input, ErrorBanner, Badge } from '@/components/ui';
@@ -25,6 +26,7 @@ export default function SettingsPage() {
 
 function ProfileSection() {
   const admin = useAdmin();
+  const router = useRouter();
   const [name, setName] = useState(admin.name);
   const [phone, setPhone] = useState(admin.phone || '');
   const [bio, setBio] = useState(admin.bio || '');
@@ -37,11 +39,28 @@ function ProfileSection() {
   function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError(null);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Choose a JPG, PNG, or WebP image.');
+      e.target.value = '';
+      return;
+    }
+    // Base64 adds roughly one third to the payload; keep the encoded JSON
+    // comfortably below the backend's 6 MB request-body limit.
+    if (file.size > 4 * 1024 * 1024) {
+      setError('Choose an image smaller than 4 MB.');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => setError('This image could not be read. Please choose another file.');
     reader.onload = () => {
-      const dataUri = reader.result as string;
-      setPhotoPreview(dataUri);
-      setPhotoDataUri(dataUri);
+      if (typeof reader.result !== 'string') {
+        setError('This image could not be read. Please choose another file.');
+        return;
+      }
+      setPhotoPreview(reader.result);
+      setPhotoDataUri(reader.result);
     };
     reader.readAsDataURL(file);
   }
@@ -51,10 +70,16 @@ function ProfileSection() {
     setError(null);
     setSaved(false);
     try {
-      await apiFetch('/admin-auth/profile', {
+      const updated = await apiFetch('/admin-auth/profile', {
         method: 'PATCH',
         body: JSON.stringify({ name, phone, bio, ...(photoDataUri && { photo: photoDataUri }) }),
       });
+      // Replace the temporary local preview with the durable URL returned by
+      // storage, then refresh the server-rendered admin context so the topbar
+      // avatar and every profile surface show the saved image immediately.
+      if (updated?.photoUrl) setPhotoPreview(updated.photoUrl);
+      setPhotoDataUri(null);
+      router.refresh();
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (err: any) {
@@ -71,7 +96,7 @@ function ProfileSection() {
         {error && <ErrorBanner message={error} />}
         <div className="flex items-center gap-4">
           {photoPreview ? (
-            <img src={photoPreview} alt="" className="h-16 w-16 rounded-full object-cover" />
+            <img src={photoPreview} alt="Profile photo preview" className="h-16 w-16 rounded-full object-cover" onError={() => setPhotoPreview('')} />
           ) : (
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-navy/10 text-lg font-semibold text-brand-navy dark:bg-brand-gold/10 dark:text-brand-gold">
               {name?.[0]?.toUpperCase() || '?'}
@@ -79,7 +104,7 @@ function ProfileSection() {
           )}
           <label className="cursor-pointer rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
             Change photo
-            <input type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handlePhotoChange} />
           </label>
         </div>
 

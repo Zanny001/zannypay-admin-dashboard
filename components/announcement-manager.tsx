@@ -243,7 +243,7 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
               <input autoFocus type="password" autoComplete="current-password" className={inputClass} value={stepUpPassword} onChange={e => setStepUpPassword(e.target.value)} placeholder="Enter your admin password"/>
             )}
             <div className="mt-5 flex gap-3">
-              <button type="button" onClick={() => setPendingAction(null)} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cancel</button>
+              <button type="button" onClick={() => { setPendingAction(null); setStepUpCode(''); setStepUpPassword(''); }} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cancel</button>
               <button type="button" onClick={() => void confirmAction()} className="flex-1 rounded-xl bg-gradient-to-r from-[#087EB5] to-[#22B8E6] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-700/15">Confirm securely</button>
             </div>
           </section>

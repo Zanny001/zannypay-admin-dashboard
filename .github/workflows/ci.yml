@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, security/next15-app-router-upgrade]
+    branches: [main, security/next15-announcement-rebased]
   pull_request:
 
 permissions:

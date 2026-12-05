@@ -52,3 +52,21 @@ export async function rawBackendFetch(path: string, init?: RequestInit) {
     cache: 'no-store', // admin data is never safe to cache — always the current state
   });
 }
+
+
+// Server-only image fetch. Restrict callers to admin avatar objects so this
+// cannot become an arbitrary URL proxy or expose the admin session elsewhere.
+export async function rawBackendAssetFetch(path: string) {
+  if (!/^\/uploads\/admin-avatars\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(path)) {
+    throw new Error('Invalid admin profile image path.');
+  }
+  const token = getSessionToken();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch(`${BACKEND_BASE_URL}${path}`, {
+    method: 'GET',
+    headers,
+    cache: 'no-store',
+    redirect: 'error',
+  });
+}

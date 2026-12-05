@@ -7,6 +7,7 @@ import { LogOut, Sun, Moon, Settings, ChevronDown } from 'lucide-react';
 import { ROLE_LABELS, type AdminProfile } from '@/lib/types';
 import { useTheme } from './theme-provider';
 import { GlobalSearch } from './global-search';
+import { ProfileAvatar } from './profile-avatar';
 
 const TITLES: Record<string, string> = {
   '/dashboard': 'Dashboard',
@@ -75,13 +76,7 @@ export function Topbar({ admin }: { admin: AdminProfile }) {
             onClick={() => setMenuOpen((o) => !o)}
             className="flex items-center gap-2.5 rounded-lg py-1 pl-1.5 pr-2.5 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
-            {admin.photoUrl ? (
-              <img src={admin.photoUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
-            ) : (
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-navy/10 text-xs font-semibold text-brand-navy dark:bg-brand-gold/10 dark:text-brand-gold">
-                {admin.name?.[0]?.toUpperCase() || '?'}
-              </div>
-            )}
+            <ProfileAvatar photoUrl={admin.photoUrl} name={admin.name} />
             <div className="text-left">
               <p className="text-sm font-medium leading-tight text-slate-800 dark:text-slate-100">{admin.name}</p>
               <p className="text-xs leading-tight text-slate-400 dark:text-slate-500">{ROLE_LABELS[admin.role]}</p>

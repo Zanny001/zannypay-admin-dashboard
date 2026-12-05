@@ -6,6 +6,7 @@ import { ShieldCheck, ShieldOff, Monitor, Trash2 } from 'lucide-react';
 import { apiFetch, ClientApiError } from '@/lib/client-api';
 import { Card, CardHeader, Button, Input, ErrorBanner, Badge } from '@/components/ui';
 import { useAdmin } from '@/components/admin-context';
+import { ProfileAvatar } from '@/components/profile-avatar';
 
 // Master audit, Section 6: "An admin's own identity has no representation
 // anywhere in this product. There's no photo, no editable name/phone/bio,
@@ -95,13 +96,7 @@ function ProfileSection() {
       <div className="space-y-4 p-5">
         {error && <ErrorBanner message={error} />}
         <div className="flex items-center gap-4">
-          {photoPreview ? (
-            <img src={photoPreview} alt="Profile photo preview" className="h-16 w-16 rounded-full object-cover" onError={() => setPhotoPreview('')} />
-          ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-navy/10 text-lg font-semibold text-brand-navy dark:bg-brand-gold/10 dark:text-brand-gold">
-              {name?.[0]?.toUpperCase() || '?'}
-            </div>
-          )}
+          <ProfileAvatar photoUrl={photoPreview} name={name} className="h-16 w-16 text-lg" />
           <label className="cursor-pointer rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
             Change photo
             <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handlePhotoChange} />

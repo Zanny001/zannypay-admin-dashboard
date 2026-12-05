@@ -30,7 +30,7 @@ const emptyForm = {
 const inputClass = 'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white';
 const labelClass = 'text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400';
 
-export function AnnouncementManager() {
+export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: boolean }) {
   const [items, setItems] = useState<Announcement[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState<string | null>(null);
@@ -38,6 +38,9 @@ export function AnnouncementManager() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pendingAction, setPendingAction] = useState<{ id: string; name: 'publish' | 'archive' } | null>(null);
+  const [stepUpCode, setStepUpCode] = useState('');
+  const [stepUpPassword, setStepUpPassword] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -110,14 +113,37 @@ export function AnnouncementManager() {
     }
   }
 
-  async function action(id: string, actionName: 'publish' | 'archive') {
+  function beginAction(id: string, name: 'publish' | 'archive') {
+    setPendingAction({ id, name });
+    setStepUpCode('');
+    setStepUpPassword('');
+    setError('');
+    setNotice('');
+  }
+
+  async function confirmAction() {
+    if (!pendingAction) return;
+    const credential = twoFactorEnabled
+      ? { stepUpCode: stepUpCode.trim() }
+      : { stepUpPassword };
+    if (twoFactorEnabled ? !stepUpCode.trim() : !stepUpPassword) {
+      setError(twoFactorEnabled ? 'Enter your current authenticator code.' : 'Enter your admin password.');
+      return;
+    }
     setError('');
     setNotice('');
     try {
-      const response = await fetch(`/api/announcements/${id}/${actionName}`, { method: 'POST' });
+      const response = await fetch(`/api/announcements/${pendingAction.id}/${pendingAction.name}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(credential),
+      });
       const data = await response.json();
-      if (!response.ok) throw new Error(data?.message || `Could not ${actionName} announcement.`);
-      setNotice(actionName === 'publish' ? 'Announcement scheduled or published.' : 'Announcement archived.');
+      if (!response.ok) throw new Error(data?.message || `Could not ${pendingAction.name} announcement.`);
+      setNotice(pendingAction.name === 'publish' ? 'Announcement scheduled or published.' : 'Announcement archived.');
+      setPendingAction(null);
+      setStepUpCode('');
+      setStepUpPassword('');
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Action failed.');
@@ -198,11 +224,31 @@ export function AnnouncementManager() {
             <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${statusStyle[item.status] || statusStyle.draft}`}>{item.status}</span><span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{item.type.replace('_',' ')} · {item.priority}</span></div><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><p className="mt-1 line-clamp-3 text-sm leading-5 text-slate-500 dark:text-slate-400">{item.message}</p></div><button onClick={() => beginEdit(item)} className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Edit</button></div>
               <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-slate-400"><span className="flex items-center gap-1"><CalendarClock size={12}/>{item.startsAt ? new Date(item.startsAt).toLocaleString() : 'Immediate'}</span><span>{item.targetPlatform.toUpperCase()}</span>{item.latestVersion && <span>Latest {item.latestVersion}</span>}{item.forceUpdate && <span className="font-semibold text-rose-600">Mandatory update</span>}</div>
-              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">{item.status !== 'published' && item.status !== 'archived' && <button onClick={() => void action(item.id,'publish')} className="flex-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0b2865]">Publish / schedule</button>}{item.status !== 'archived' && <button onClick={() => void action(item.id,'archive')} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Archive</button>}</div>
+              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">{item.status !== 'published' && item.status !== 'archived' && <button onClick={() => beginAction(item.id,'publish')} className="flex-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0b2865]">Publish / schedule</button>}{item.status !== 'archived' && <button onClick={() => beginAction(item.id,'archive')} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Archive</button>}</div>
             </article>
           ))}
         </section>
       </div>
+
+      {pendingAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm" role="presentation">
+          <section role="dialog" aria-modal="true" aria-labelledby="announcement-step-up-title" className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300"><ShieldCheck size={23}/></div>
+            <h2 id="announcement-step-up-title" className="text-xl font-bold text-slate-900 dark:text-white">Confirm with step-up security</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{pendingAction.name === 'publish' ? 'Publishing makes this campaign visible to customers at its scheduled start time.' : 'Archiving removes this campaign from customer feeds.'} Re-authenticate to continue.</p>
+            <label className={`${labelClass} mt-5 block`}>{twoFactorEnabled ? '6-digit authenticator code' : 'Admin password'}</label>
+            {twoFactorEnabled ? (
+              <input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={8} className={inputClass} value={stepUpCode} onChange={e => setStepUpCode(e.target.value.replace(/[^0-9A-Za-z]/g, '').slice(0, 8))} placeholder="Enter current code"/>
+            ) : (
+              <input autoFocus type="password" autoComplete="current-password" className={inputClass} value={stepUpPassword} onChange={e => setStepUpPassword(e.target.value)} placeholder="Enter your admin password"/>
+            )}
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={() => setPendingAction(null)} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cancel</button>
+              <button type="button" onClick={() => void confirmAction()} className="flex-1 rounded-xl bg-gradient-to-r from-[#087EB5] to-[#22B8E6] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-700/15">Confirm securely</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -5,9 +5,10 @@ import { rawBackendFetch } from '@/lib/api';
 // this exact object is the authenticated admin's current profile photo.
 export async function GET(
   _request: NextRequest,
-  { params }: { params: { path: string[] } },
+  context: { params: Promise<{ path: string[] }> },
 ) {
-  const parts = params.path || [];
+  const { path } = await context.params;
+  const parts = path || [];
   if (
     parts.length !== 3 ||
     parts[0] !== 'admin-avatars' ||

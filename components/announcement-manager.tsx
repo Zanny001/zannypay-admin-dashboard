@@ -236,12 +236,13 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300"><ShieldCheck size={23}/></div>
             <h2 id="announcement-step-up-title" className="text-xl font-bold text-slate-900 dark:text-white">Confirm with step-up security</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{pendingAction.name === 'publish' ? 'Publishing makes this campaign visible to customers at its scheduled start time.' : 'Archiving removes this campaign from customer feeds.'} Re-authenticate to continue.</p>
-            <label className={`${labelClass} mt-5 block`}>{twoFactorEnabled ? '6-digit authenticator code' : 'Admin password'}</label>
+            <label className={`${labelClass} mt-5 block`}>{twoFactorEnabled ? 'Authenticator or recovery code' : 'Admin password'}</label>
             {twoFactorEnabled ? (
               <input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={8} className={inputClass} value={stepUpCode} onChange={e => setStepUpCode(e.target.value.replace(/[^0-9A-Za-z]/g, '').slice(0, 8))} placeholder="Enter current code"/>
             ) : (
               <input autoFocus type="password" autoComplete="current-password" className={inputClass} value={stepUpPassword} onChange={e => setStepUpPassword(e.target.value)} placeholder="Enter your admin password"/>
             )}
+            {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
             <div className="mt-5 flex gap-3">
               <button type="button" onClick={() => { setPendingAction(null); setStepUpCode(''); setStepUpPassword(''); }} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cancel</button>
               <button type="button" onClick={() => void confirmAction()} className="flex-1 rounded-xl bg-gradient-to-r from-[#087EB5] to-[#22B8E6] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-700/15">Confirm securely</button>

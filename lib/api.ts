@@ -39,7 +39,7 @@ export async function backendFetch(path: string, init?: RequestInit & { asAdmin?
 // hands back the raw Response so the proxy can forward its content-type
 // and content-disposition headers unchanged.
 export async function rawBackendFetch(path: string, init?: RequestInit) {
-  const token = getSessionToken();
+  const token = await getSessionToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(init?.headers as Record<string, string> | undefined),
@@ -53,14 +53,13 @@ export async function rawBackendFetch(path: string, init?: RequestInit) {
   });
 }
 
-
 // Server-only image fetch. Restrict callers to admin avatar objects so this
 // cannot become an arbitrary URL proxy or expose the admin session elsewhere.
 export async function rawBackendAssetFetch(path: string) {
   if (!/^\/uploads\/admin-avatars\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(path)) {
     throw new Error('Invalid admin profile image path.');
   }
-  const token = getSessionToken();
+  const token = await getSessionToken();
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   return fetch(`${BACKEND_BASE_URL}${path}`, {

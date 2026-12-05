@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { backendFetch, BackendError } from '@/lib/api';
 
-export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const { id } = await context.params;
   try {
     const payload = await request.json();
-    return NextResponse.json(await backendFetch(`/admin/announcements/${encodeURIComponent(params.id)}`, {
+    return NextResponse.json(await backendFetch(`/admin/announcements/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }));

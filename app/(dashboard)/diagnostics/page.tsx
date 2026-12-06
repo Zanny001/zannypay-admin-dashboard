@@ -27,7 +27,7 @@ export default function DiagnosticsPage() {
       setLoading(false);
     }
   }, []);
-n
+
   useEffect(() => { void load(); }, [load]);
   const items = Object.entries(data?.integrations || {});
   const missing = items.filter(([, item]) => item.status === 'missing_credentials').length;

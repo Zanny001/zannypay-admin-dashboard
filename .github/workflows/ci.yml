@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, security/next15-announcement-rebased]
+    branches: [main, security/next15-announcement-rebased, feat/experiences-studio-clean-main]
   pull_request:
 
 permissions:

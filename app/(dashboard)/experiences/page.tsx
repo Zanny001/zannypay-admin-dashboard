@@ -4,14 +4,13 @@ import { backendFetch } from '@/lib/api';
 import { ExperiencesStudio } from '@/components/experiences-studio';
 
 export default async function ExperiencesPage() {
-  let twoFactorEnabled = false;
-  try {
-    const admin = await backendFetch('/admin-auth/me');
-    if (admin?.role !== 'SUPER_ADMIN') redirect('/dashboard');
-    twoFactorEnabled = Boolean(admin?.twoFactorEnabled);
-  } catch {
+  const admin = await backendFetch('/admin-auth/me').catch(() => null);
+
+  if (admin?.role !== 'SUPER_ADMIN') {
     redirect('/dashboard');
   }
+
+  const twoFactorEnabled = Boolean(admin?.twoFactorEnabled);
 
   // The backend protects every /admin/campaigns endpoint with Require2faGuard.
   // Do not mount the client studio (which immediately calls those endpoints)

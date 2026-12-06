@@ -142,7 +142,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
     setError(''); setNotice(''); setUploadingMedia(true);
     try {
       const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'];
-      if (!allowed.includes(file.type)) throw new Error('Choose a JPEG, PNG, WebP, AVIF, MP4 or WebM file.');
+      if (!allowed.includes(file.type)) throw new Error('Choose a JPEG, PNG, WebP or MP4 file.');
       if (file.size < 1 || file.size > 50 * 1024 * 1024) throw new Error('Campaign media must be 50 MB or smaller.');
       const authResponse = await fetch('/api/experiences/media', {
         method: 'POST',

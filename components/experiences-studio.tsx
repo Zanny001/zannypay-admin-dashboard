@@ -1,0 +1,322 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity, CalendarClock, CheckCircle2, Eye, ImagePlus, LayoutTemplate,
+  Megaphone, Pause, Play, Plus, RefreshCw, ShieldCheck, Sparkles, Store,
+  Video, X,
+} from 'lucide-react';
+
+type Campaign = {
+  id: string; title: string; summary?: string | null; channel: string;
+  status: string; style: string; presentation: string; startsAt?: string | null;
+  endsAt?: string | null; actionUrl?: string | null; placements: { pageKey: string; slotKey: string }[];
+  assets?: { kind: string; url: string; mimeType: string }[];
+  approvals?: { decision: string; notes?: string | null; reviewedAt: string }[];
+};
+type Merchant = { id: string; businessName: string; status: string; ownerUserId?: string | null };
+type Settings = { enabled: boolean; floatingEnabled: boolean };
+type FormState = {
+  title: string; summary: string; body: string; style: string; presentation: string;
+  targetPlatform: string; priority: number; frequencyCap: number; cooldownHours: number;
+  startsAt: string; endsAt: string; actionLabel: string; actionUrl: string;
+  placements: string[]; assetUrl: string; assetKind: string; assetMime: string;
+};
+const EMPTY: FormState = {
+  title: '', summary: '', body: '', style: 'BALANCED', presentation: 'INLINE',
+  targetPlatform: 'all', priority: 0, frequencyCap: 1, cooldownHours: 24,
+  startsAt: '', endsAt: '', actionLabel: '', actionUrl: '',
+  placements: ['HOME:HOME_INLINE'], assetUrl: '', assetKind: 'image', assetMime: 'image/webp',
+};
+const PLACEMENTS = [
+  { value: 'HOME:HOME_HERO', label: 'Home · Hero' },
+  { value: 'HOME:HOME_INLINE', label: 'Home · Inline' },
+  { value: 'HOME:HOME_FLOATING', label: 'Home · Floating' },
+  { value: 'AIRTIME:AIRTIME_INLINE', label: 'Airtime · Inline' },
+  { value: 'BILLS:BILLS_INLINE', label: 'Bills · Inline' },
+  { value: 'MORE:MORE_DISCOVERY', label: 'More · Discovery' },
+  { value: 'MORE:MORE_FLOATING', label: 'More · Floating' },
+  { value: 'NOTIFICATIONS:NOTIFICATIONS_INLINE', label: 'Notifications · Inline' },
+  { value: 'BUSINESS_DISCOVERY:BUSINESS_FEATURED', label: 'Business · Featured' },
+  { value: 'BUSINESS_DISCOVERY:BUSINESS_INLINE', label: 'Business · Inline' },
+];
+const inputClass = 'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white';
+const labelClass = 'text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400';
+const cardClass = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900';
+
+export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: boolean }) {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [settings, setSettings] = useState<Settings>({ enabled: false, floatingEnabled: false });
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [merchantForm, setMerchantForm] = useState({ businessName: '', ownerUserId: '', websiteUrl: '', contactEmail: '' });
+  const [stepUp, setStepUp] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [preview, setPreview] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const [campaignResponse, merchantResponse, settingsResponse] = await Promise.all([
+        fetch('/api/experiences/campaigns', { cache: 'no-store' }),
+        fetch('/api/experiences/merchants', { cache: 'no-store' }),
+        fetch('/api/experiences/settings', { cache: 'no-store' }),
+      ]);
+      const [campaignData, merchantData, settingsData] = await Promise.all([
+        campaignResponse.json(), merchantResponse.json(), settingsResponse.json(),
+      ]);
+      if (!campaignResponse.ok) throw new Error(campaignData?.message || 'Could not load campaigns.');
+      if (!merchantResponse.ok) throw new Error(merchantData?.message || 'Could not load merchants.');
+      if (!settingsResponse.ok) throw new Error(settingsData?.message || 'Could not load experience settings.');
+      setCampaigns(Array.isArray(campaignData) ? campaignData : []);
+      setMerchants(Array.isArray(merchantData) ? merchantData : []);
+      setSettings({ enabled: !!settingsData.enabled, floatingEnabled: !!settingsData.floatingEnabled });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Experiences Studio could not load.');
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  const pendingCount = useMemo(() => campaigns.filter((item) => item.status === 'PENDING_REVIEW').length, [campaigns]);
+  const publishedCount = useMemo(() => campaigns.filter((item) => item.status === 'PUBLISHED').length, [campaigns]);
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+  function togglePlacement(value: string) {
+    setForm((current) => ({
+      ...current,
+      placements: current.placements.includes(value)
+        ? current.placements.filter((item) => item !== value)
+        : [...current.placements, value],
+    }));
+  }
+
+  async function submitCampaign(event: React.FormEvent) {
+    event.preventDefault(); setSaving(true); setError(''); setNotice('');
+    if (!form.placements.length) { setError('Select at least one page placement.'); setSaving(false); return; }
+    if (form.presentation === 'FLOATING' && form.placements.some((item) => !item.endsWith('_FLOATING'))) {
+      setError('Floating campaigns can only use floating placements.'); setSaving(false); return;
+    }
+    const payload = {
+      title: form.title.trim(), summary: form.summary || undefined, body: form.body || undefined,
+      style: form.style, presentation: form.presentation, targetPlatform: form.targetPlatform,
+      priority: Number(form.priority), frequencyCap: Number(form.frequencyCap), cooldownHours: Number(form.cooldownHours),
+      startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : undefined,
+      endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : undefined,
+      actionLabel: form.actionLabel || undefined, actionUrl: form.actionUrl || undefined,
+      dismissible: true, minimizeAllowed: form.presentation === 'FLOATING',
+      placements: form.placements.map((value) => {
+        const [pageKey, slotKey] = value.split(':'); return { pageKey, slotKey, platform: form.targetPlatform };
+      }),
+      assets: form.assetUrl ? [{ kind: form.assetKind, url: form.assetUrl, mimeType: form.assetMime, sortOrder: 0 }] : [],
+    };
+    try {
+      const response = await fetch('/api/experiences/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.message || 'Could not create campaign.');
+      setNotice('Campaign draft created. Review the mobile preview and publish only when ready.');
+      setForm(EMPTY); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create campaign.'); }
+    finally { setSaving(false); }
+  }
+
+  function stepUpPayload() {
+    return twoFactorEnabled ? { stepUpCode: stepUp.trim() } : { stepUpPassword: password };
+  }
+  function hasStepUp() { return twoFactorEnabled ? !!stepUp.trim() : !!password; }
+
+  async function campaignAction(id: string, action: 'publish' | 'pause' | 'review', decision?: string) {
+    if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code before this action.' : 'Enter your admin password before this action.'); return; }
+    setError(''); setNotice('');
+    try {
+      const response = await fetch(`/api/experiences/campaigns/${encodeURIComponent(id)}/${action}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...stepUpPayload(), ...(decision ? { decision } : {}) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.message || `Could not ${action} campaign.`);
+      setNotice(action === 'review' ? `Campaign review recorded: ${decision}.` : action === 'publish' ? 'Campaign published or scheduled.' : 'Campaign paused.');
+      setStepUp(''); setPassword(''); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Campaign action failed.'); }
+  }
+
+  async function saveSettings() {
+    if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code.' : 'Enter your admin password.'); return; }
+    setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/experiences/settings', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...settings, ...stepUpPayload() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.message || 'Could not update experience settings.');
+      setSettings({ enabled: !!data.enabled, floatingEnabled: !!data.floatingEnabled });
+      setNotice('Experience safety settings updated.'); setStepUp(''); setPassword('');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Settings update failed.'); }
+  }
+
+  async function createMerchant(event: React.FormEvent) {
+    event.preventDefault(); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/experiences/merchants', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          businessName: merchantForm.businessName, ownerUserId: merchantForm.ownerUserId || undefined,
+          websiteUrl: merchantForm.websiteUrl || undefined, contactEmail: merchantForm.contactEmail || undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.message || 'Could not create merchant profile.');
+      setNotice('Merchant profile submitted for approval.'); setMerchantForm({ businessName: '', ownerUserId: '', websiteUrl: '', contactEmail: '' }); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Merchant profile creation failed.'); }
+  }
+
+  async function reviewMerchant(id: string, decision: 'approve' | 'reject') {
+    if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code.' : 'Enter your admin password.'); return; }
+    try {
+      const response = await fetch(`/api/experiences/merchants/${encodeURIComponent(id)}/${decision}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(stepUpPayload()),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.message || 'Could not review merchant.');
+      setNotice(`Merchant ${decision}d.`); setStepUp(''); setPassword(''); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Merchant review failed.'); }
+  }
+
+  const statusClass = (status: string) => status === 'PUBLISHED' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+    : status === 'PENDING_REVIEW' ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+    : status === 'REJECTED' ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-7">
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#06194A] via-[#0B2865] to-[#075B83] p-6 text-white shadow-xl shadow-blue-950/10 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div className="max-w-2xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-semibold tracking-wide text-cyan-100"><Sparkles size={14}/> PUBLISHING & DISCOVERY</div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Experiences Studio</h1>
+            <p className="mt-2 text-sm leading-6 text-blue-100/80">Create polished ZannyPay campaigns, control page placements, review merchant submissions and manage non-intrusive customer experiences.</p>
+          </div>
+          <button onClick={() => setPreview((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-medium hover:bg-white/15"><Eye size={16}/>{preview ? 'Hide preview' : 'Show preview'}</button>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-4">
+          {[['Campaigns', campaigns.length], ['Published', publishedCount], ['Awaiting review', pendingCount], ['Merchants', merchants.length]].map(([label, value]) => (
+            <div key={String(label)} className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3"><div className="text-xs text-blue-100/70">{label}</div><div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div></div>
+          ))}
+        </div>
+      </section>
+
+      {(error || notice) && <div role="status" className={`rounded-xl border px-4 py-3 text-sm ${error ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200' : 'border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-900 dark:bg-cyan-950/30 dark:text-cyan-200'}`}>{error || notice}</div>}
+
+      <section className={cardClass}>
+        <div className="mb-4 flex items-center gap-2"><ShieldCheck className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Global experience controls</h2><p className="text-xs text-slate-500">Emergency switches. Both are off until explicitly enabled by an administrator.</p></div></div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><span><span className="block text-sm font-semibold">Campaign delivery</span><span className="text-xs text-slate-500">Allow approved campaigns to appear in the app</span></span><input type="checkbox" checked={settings.enabled} onChange={(e) => setSettings((s) => ({ ...s, enabled: e.target.checked, floatingEnabled: e.target.checked ? s.floatingEnabled : false }))} className="h-5 w-5 accent-cyan-600"/></label>
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><span><span className="block text-sm font-semibold">Floating experiences</span><span className="text-xs text-slate-500">Allow admin-approved floating placements</span></span><input type="checkbox" checked={settings.floatingEnabled} disabled={!settings.enabled} onChange={(e) => setSettings((s) => ({ ...s, floatingEnabled: e.target.checked }))} className="h-5 w-5 accent-cyan-600"/></label>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(220px,1fr)_auto]">
+          <StepUpFields twoFactorEnabled={twoFactorEnabled} stepUp={stepUp} password={password} setStepUp={setStepUp} setPassword={setPassword}/>
+          <button onClick={saveSettings} className="rounded-xl bg-[#06194A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0B2865]">Save safety controls</button>
+        </div>
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]">
+        <section className={cardClass}>
+          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Create a campaign</h2><p className="mt-1 text-xs text-slate-500">New campaigns are drafts and never publish automatically.</p></div><span className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300"><Plus size={19}/></span></div>
+          <form onSubmit={submitCampaign} className="space-y-4">
+            <div><label className={labelClass}>Campaign headline</label><input required maxLength={100} className={inputClass} value={form.title} onChange={(e) => update('title', e.target.value)} placeholder="Discover something exceptional"/></div>
+            <div><label className={labelClass}>Short description</label><input maxLength={240} className={inputClass} value={form.summary} onChange={(e) => update('summary', e.target.value)} placeholder="A concise customer-facing message"/></div>
+            <div><label className={labelClass}>Campaign details</label><textarea rows={3} maxLength={4000} className={inputClass} value={form.body} onChange={(e) => update('body', e.target.value)} placeholder="Tell customers what this is and why it matters."/></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label className={labelClass}>Visual experience</label><select className={inputClass} value={form.style} onChange={(e) => update('style', e.target.value)}><option value="CINEMATIC">Cinematic</option><option value="BALANCED">Balanced</option><option value="MINIMAL">Minimal</option></select></div>
+              <div><label className={labelClass}>Presentation</label><select className={inputClass} value={form.presentation} onChange={(e) => { update('presentation', e.target.value); update('placements', e.target.value === 'FLOATING' ? ['HOME:HOME_FLOATING'] : ['HOME:HOME_INLINE']); }}><option value="INLINE">Inline</option><option value="BANNER">Banner</option><option value="CAROUSEL">Carousel</option><option value="FLOATING">Floating panel</option><option value="BOTTOM_SHEET">Bottom sheet</option><option value="IMMERSIVE">Immersive</option></select></div>
+            </div>
+            <div><label className={labelClass}>Eligible page placements</label><div className="mt-2 grid gap-2 sm:grid-cols-2">{PLACEMENTS.filter((item) => form.presentation !== 'FLOATING' ? !item.value.endsWith('_FLOATING') : item.value.endsWith('_FLOATING')).map((item) => <label key={item.value} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700"><input type="checkbox" checked={form.placements.includes(item.value)} onChange={() => togglePlacement(item.value)} className="accent-cyan-600"/>{item.label}</label>)}</div></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label className={labelClass}>Platform</label><select className={inputClass} value={form.targetPlatform} onChange={(e) => update('targetPlatform', e.target.value)}><option value="all">All platforms</option><option value="android">Android</option><option value="ios">iOS</option><option value="web">Web</option></select></div>
+              <div><label className={labelClass}>Priority (0–100)</label><input type="number" min={0} max={100} className={inputClass} value={form.priority} onChange={(e) => update('priority', Number(e.target.value))}/></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label className={labelClass}>Starts at</label><input type="datetime-local" className={inputClass} value={form.startsAt} onChange={(e) => update('startsAt', e.target.value)}/></div>
+              <div><label className={labelClass}>Expires at</label><input type="datetime-local" className={inputClass} value={form.endsAt} onChange={(e) => update('endsAt', e.target.value)}/></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label className={labelClass}>Views per user / 24h</label><input type="number" min={1} max={20} className={inputClass} value={form.frequencyCap} onChange={(e) => update('frequencyCap', Number(e.target.value))}/></div>
+              <div><label className={labelClass}>Cooldown hours</label><input type="number" min={0} max={720} className={inputClass} value={form.cooldownHours} onChange={(e) => update('cooldownHours', Number(e.target.value))}/></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label className={labelClass}>Button label</label><input maxLength={40} className={inputClass} value={form.actionLabel} onChange={(e) => update('actionLabel', e.target.value)} placeholder="Explore offer"/></div>
+              <div><label className={labelClass}>HTTPS destination</label><input type="url" className={inputClass} value={form.actionUrl} onChange={(e) => update('actionUrl', e.target.value)} placeholder="https://example.com"/></div>
+            </div>
+            <div className="rounded-xl border border-dashed border-slate-300 p-4 dark:border-slate-700">
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><ImagePlus size={16}/> Campaign media URL</div>
+              <input type="url" className={inputClass} value={form.assetUrl} onChange={(e) => update('assetUrl', e.target.value)} placeholder="HTTPS image or video URL (approved storage integration follows)"/>
+              {form.assetUrl && <div className="mt-3 grid grid-cols-2 gap-3"><select className={inputClass} value={form.assetKind} onChange={(e) => { update('assetKind', e.target.value); update('assetMime', e.target.value === 'video' ? 'video/mp4' : 'image/webp'); }}><option value="image">Image</option><option value="video">Video</option></select><select className={inputClass} value={form.assetMime} onChange={(e) => update('assetMime', e.target.value)}>{(form.assetKind === 'video' ? ['video/mp4','video/webm'] : ['image/webp','image/jpeg','image/png','image/avif']).map((mime) => <option key={mime}>{mime}</option>)}</select></div>}
+            </div>
+            <button disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#06194A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0B2865] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin"/> : <Plus size={16}/>}Create campaign draft</button>
+          </form>
+        </section>
+
+        <div className="space-y-6">
+          {preview && <section className={cardClass}>
+            <div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-slate-900 dark:text-white">Live creative preview</h2><p className="text-xs text-slate-500">Illustrative preview of the selected treatment.</p></div><Eye size={18} className="text-cyan-600"/></div>
+            <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#06194A] via-[#0B2865] to-[#08769A] p-5 text-white">
+              <div className="mb-4 flex items-center justify-between"><span className="rounded-full border border-cyan-200/30 bg-cyan-200/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-100">{form.style} · {form.presentation}</span><X size={16} className="text-white/70"/></div>
+              <div className={form.style === 'CINEMATIC' ? 'py-7' : form.style === 'MINIMAL' ? 'py-2' : 'py-4'}>
+                <div className="text-xl font-bold tracking-tight">{form.title || 'Your campaign headline'}</div>
+                <p className="mt-2 text-sm leading-6 text-blue-100/80">{form.summary || 'A beautiful, non-intrusive customer experience preview.'}</p>
+                {form.style === 'CINEMATIC' && <div className="mt-5 flex h-20 items-center justify-center rounded-xl border border-cyan-200/20 bg-cyan-300/10"><Sparkles className="text-cyan-200" size={28}/></div>}
+                {form.actionLabel && <span className="mt-4 inline-flex rounded-lg bg-cyan-400 px-4 py-2 text-xs font-bold text-[#06194A]">{form.actionLabel}</span>}
+              </div>
+            </div>
+          </section>}
+
+          <section className={cardClass}>
+            <div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-slate-900 dark:text-white">Step-up authorization</h2><p className="text-xs text-slate-500">Required for publish, review and global safety changes.</p></div><ShieldCheck className="text-cyan-600" size={19}/></div>
+            <StepUpFields twoFactorEnabled={twoFactorEnabled} stepUp={stepUp} password={password} setStepUp={setStepUp} setPassword={setPassword}/>
+          </section>
+          <section className={cardClass}>
+            <div className="mb-4 flex items-center gap-2"><Store className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Merchant onboarding</h2><p className="text-xs text-slate-500">External businesses require manual approval before submitting campaigns.</p></div></div>
+            <form onSubmit={createMerchant} className="space-y-3">
+              <input required maxLength={120} className={inputClass} placeholder="Business name" value={merchantForm.businessName} onChange={(e) => setMerchantForm((v) => ({ ...v, businessName: e.target.value }))}/>
+              <input className={inputClass} placeholder="Existing customer user UUID (optional)" value={merchantForm.ownerUserId} onChange={(e) => setMerchantForm((v) => ({ ...v, ownerUserId: e.target.value }))}/>
+              <input type="url" className={inputClass} placeholder="Business website (HTTPS)" value={merchantForm.websiteUrl} onChange={(e) => setMerchantForm((v) => ({ ...v, websiteUrl: e.target.value }))}/>
+              <input type="email" className={inputClass} placeholder="Business contact email" value={merchantForm.contactEmail} onChange={(e) => setMerchantForm((v) => ({ ...v, contactEmail: e.target.value }))}/>
+              <button className="w-full rounded-xl border border-cyan-600 px-4 py-2.5 text-sm font-semibold text-cyan-700 hover:bg-cyan-50 dark:text-cyan-300 dark:hover:bg-cyan-950/30">Create merchant review record</button>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      <section className={cardClass}>
+        <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Campaign review & publishing queue</h2><p className="text-xs text-slate-500">External campaigns cannot publish until approved by an administrator.</p></div><button onClick={() => void load()} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Refresh"><RefreshCw size={17}/></button></div>
+        {loading ? <div className="py-10 text-center text-sm text-slate-500">Loading campaign records…</div> : campaigns.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-slate-700">No campaigns created yet.</div> : <div className="space-y-3">{campaigns.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusClass(item.status)}`}>{item.status.replaceAll('_',' ')}</span></div><p className="mt-1 text-xs text-slate-500">{item.channel.replaceAll('_',' ')} · {item.style} · {item.presentation}</p><p className="mt-2 text-xs text-slate-500">{item.placements.map((p) => `${p.pageKey} / ${p.slotKey}`).join(' · ')}</p></div>
+          <div className="flex flex-wrap gap-2">
+            {item.status === 'PENDING_REVIEW' && <><button onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
+            {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
+            {item.status === 'PUBLISHED' && <button onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}
+          </div></div>
+        </article>)}</div>}
+      </section>
+
+      <section className={cardClass}>
+        <div className="mb-4 flex items-center gap-2"><Store className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Merchant approval queue</h2><p className="text-xs text-slate-500">Approved status allows campaign submission, not automatic campaign publication.</p></div></div>
+        {merchants.length === 0 ? <p className="text-sm text-slate-500">No merchant profiles.</p> : <div className="space-y-2">{merchants.map((merchant) => <div key={merchant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div><div className="text-sm font-semibold text-slate-900 dark:text-white">{merchant.businessName}</div><div className="text-xs text-slate-500">{merchant.status.replaceAll('_',' ')}{merchant.ownerUserId ? ' · owner linked' : ' · no owner linked'}</div></div>{merchant.status === 'PENDING_REVIEW' && <div className="flex gap-2"><button onClick={() => void reviewMerchant(merchant.id, 'approve')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void reviewMerchant(merchant.id, 'reject')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></div>}</div>)}</div>}
+      </section>
+    </div>
+  );
+}
+
+function StepUpFields({ twoFactorEnabled, stepUp, password, setStepUp, setPassword }: {
+  twoFactorEnabled: boolean; stepUp: string; password: string;
+  setStepUp: (value: string) => void; setPassword: (value: string) => void;
+}) {
+  return twoFactorEnabled
+    ? <div><label className={labelClass}>Current authenticator code</label><input inputMode="numeric" autoComplete="one-time-code" maxLength={8} className={inputClass} value={stepUp} onChange={(e) => setStepUp(e.target.value)} placeholder="6-digit code"/></div>
+    : <div><label className={labelClass}>Admin password</label><input type="password" autoComplete="current-password" className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Confirm your password"/></div>;
+}

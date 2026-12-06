@@ -58,6 +58,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const [reviewNotes, setReviewNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState(true);
@@ -133,6 +134,64 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
         ? current.placements.filter((item) => item !== value)
         : [...current.placements, value],
     }));
+  }
+
+  async function handleMediaFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError(''); setNotice(''); setUploadingMedia(true);
+    try {
+      const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'video/mp4', 'video/webm'];
+      if (!allowed.includes(file.type)) throw new Error('Choose a JPEG, PNG, WebP, AVIF, MP4 or WebM file.');
+      if (file.size < 1 || file.size > 50 * 1024 * 1024) throw new Error('Campaign media must be 50 MB or smaller.');
+      const authResponse = await fetch('/api/experiences/media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contentType: file.type, contentLength: file.size }),
+      });
+      const upload = await authResponse.json();
+      if (!authResponse.ok) throw new Error(upload?.message || 'Media upload could not be authorized.');
+
+      let publicUrl = upload.publicUrl as string;
+      if (upload.method === 'PUT') {
+        const putResponse = await fetch(upload.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type },
+          body: file,
+        });
+        if (!putResponse.ok) throw new Error('Object storage rejected the media upload. Check the bucket CORS and upload policy.');
+      } else if (upload.method === 'LOCAL') {
+        const dataUri = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Could not read the selected media file.'));
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.readAsDataURL(file);
+        });
+        const localResponse = await fetch('/api/experiences/media/local', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: upload.key, dataUri }),
+        });
+        const localResult = await localResponse.json();
+        if (!localResponse.ok) throw new Error(localResult?.message || 'Local media upload failed.');
+        publicUrl = localResult.url || publicUrl;
+      } else {
+        throw new Error('Storage returned an unsupported upload method.');
+      }
+
+      setForm((current) => ({
+        ...current,
+        assetUrl: publicUrl,
+        assetKind: file.type.startsWith('video/') ? 'video' : 'image',
+        assetMime: file.type,
+      }));
+      setNotice('Media uploaded. The campaign draft will reference this asset when saved.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Campaign media upload failed.');
+    } finally {
+      setUploadingMedia(false);
+      event.target.value = '';
+    }
   }
 
   async function submitCampaign(event: React.FormEvent) {
@@ -293,11 +352,14 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
               <div><label className={labelClass}>HTTPS destination</label><input type="url" className={inputClass} value={form.actionUrl} onChange={(e) => update('actionUrl', e.target.value)} placeholder="https://example.com"/></div>
             </div>
             <div className="rounded-xl border border-dashed border-slate-300 p-4 dark:border-slate-700">
-              <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><ImagePlus size={16}/> Campaign media URL</div>
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><ImagePlus size={16}/> Campaign media</div>
+              <label className="block text-xs font-medium text-slate-500">Upload an image or video (S3 up to 50 MB; local storage up to 4 MB)<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm" disabled={uploadingMedia} onChange={handleMediaFile} className="mt-2 block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-50 file:px-3 file:py-2 file:font-semibold file:text-cyan-800 disabled:opacity-50"/></label>
+              <div className="mt-3 text-xs text-slate-500">Or use an existing HTTPS media URL:</div>
               <input type="url" className={inputClass} value={form.assetUrl} onChange={(e) => update('assetUrl', e.target.value)} placeholder="HTTPS image or video URL (approved storage integration follows)"/>
+              {uploadingMedia && <p className="mt-2 text-xs font-medium text-cyan-700">Uploading media securely…</p>}
               {form.assetUrl && <div className="mt-3 grid grid-cols-2 gap-3"><select className={inputClass} value={form.assetKind} onChange={(e) => { update('assetKind', e.target.value); update('assetMime', e.target.value === 'video' ? 'video/mp4' : 'image/webp'); }}><option value="image">Image</option><option value="video">Video</option></select><select className={inputClass} value={form.assetMime} onChange={(e) => update('assetMime', e.target.value)}>{(form.assetKind === 'video' ? ['video/mp4','video/webm'] : ['image/webp','image/jpeg','image/png','image/avif']).map((mime) => <option key={mime}>{mime}</option>)}</select></div>}
             </div>
-            <button disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#06194A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0B2865] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin"/> : editingId ? <CheckCircle2 size={16}/> : <Plus size={16}/>} {editingId ? 'Save draft changes' : 'Create campaign draft'}</button>
+            <button disabled={saving || uploadingMedia} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#06194A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0B2865] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin"/> : editingId ? <CheckCircle2 size={16}/> : <Plus size={16}/>} {editingId ? 'Save draft changes' : 'Create campaign draft'}</button>
           </form>
         </section>
 

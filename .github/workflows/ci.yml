@@ -1,5 +1,5 @@
 name: CI
-# Final validation of Experiences Studio publishing, merchant approvals, analytics and media uploads; no hosting deployment.
+Final CI pass for multi-channel publishing, merchant review, analytics and protected media uploads; no hosting deployment.
 
 on:
   push:

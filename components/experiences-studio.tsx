@@ -261,8 +261,9 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   }
 
   async function saveSettings() {
+    if (saving) return;
     if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code.' : 'Enter your admin password.'); return; }
-    setError(''); setNotice('');
+    setSaving(true); setError(''); setNotice('');
     try {
       const response = await fetch('/api/experiences/settings', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -273,6 +274,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       setSettings({ enabled: !!data.enabled, floatingEnabled: !!data.floatingEnabled });
       setNotice('Experience safety settings updated.'); setStepUp(''); setPassword('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Settings update failed.'); }
+    finally { setSaving(false); }
   }
 
   async function submitListing(event: React.FormEvent) {
@@ -337,7 +339,9 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   }
 
   async function createMerchant(event: React.FormEvent) {
-    event.preventDefault(); setError(''); setNotice('');
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true); setError(''); setNotice('');
     try {
       const response = await fetch('/api/experiences/merchants', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
@@ -349,6 +353,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       if (!response.ok) throw new Error(data?.message || 'Could not create merchant profile.');
       setNotice('Merchant profile submitted for approval.'); setMerchantForm({ businessName: '', ownerUserId: '', websiteUrl: '', contactEmail: '' }); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Merchant profile creation failed.'); }
+    finally { setSaving(false); }
   }
 
   async function reviewMerchant(id: string, decision: 'approve' | 'reject' | 'suspend') {
@@ -398,7 +403,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(220px,1fr)_auto]">
           <StepUpFields twoFactorEnabled={twoFactorEnabled} stepUp={stepUp} password={password} setStepUp={setStepUp} setPassword={setPassword}/>
-          <button onClick={saveSettings} className="rounded-xl bg-[#06194A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0B2865]">Save safety controls</button>
+          <button disabled={saving} onClick={saveSettings} className="rounded-xl bg-[#06194A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0B2865] disabled:opacity-50">Save safety controls</button>
         </div>
       </section>
 
@@ -473,7 +478,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
               <input required className={inputClass} placeholder="Existing customer user UUID (required)" value={merchantForm.ownerUserId} onChange={(e) => setMerchantForm((v) => ({ ...v, ownerUserId: e.target.value }))}/>
               <input type="url" className={inputClass} placeholder="Business website (HTTPS)" value={merchantForm.websiteUrl} onChange={(e) => setMerchantForm((v) => ({ ...v, websiteUrl: e.target.value }))}/>
               <input type="email" className={inputClass} placeholder="Business contact email" value={merchantForm.contactEmail} onChange={(e) => setMerchantForm((v) => ({ ...v, contactEmail: e.target.value }))}/>
-              <button className="w-full rounded-xl border border-cyan-600 px-4 py-2.5 text-sm font-semibold text-cyan-700 hover:bg-cyan-50 dark:text-cyan-300 dark:hover:bg-cyan-950/30">Create merchant review record</button>
+              <button disabled={saving} className="w-full rounded-xl border border-cyan-600 px-4 py-2.5 text-sm font-semibold text-cyan-700 hover:bg-cyan-50 disabled:opacity-50 dark:text-cyan-300 dark:hover:bg-cyan-950/30">Create merchant review record</button>
             </form>
           </section>
         </div>

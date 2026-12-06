@@ -2,10 +2,10 @@
   "name": "zannypay-admin-dashboard",
   "version": "1.0.0",
   "private": true,
-  "description": "Internal admin dashboard for ZannyPay — Next.js app consuming the ZannyPay admin API.",
+  "description": "Internal admin dashboard for the ZannyPay — Next.js app consuming the ZannyPay admin API.",
   "scripts": {
     "dev": "next dev",
-    "build": "NODE_ENV=production next build",
+    "build": "NODE_ENV=production next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

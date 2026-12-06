@@ -246,7 +246,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
 
   async function campaignAction(id: string, action: 'publish' | 'pause' | 'review' | 'archive', decision?: string) {
     if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code before this action.' : 'Enter your admin password before this action.'); return; }
-    setError(''); setNotice('');
+    setSaving(true); setError(''); setNotice('');
     try {
       const response = await fetch(`/api/experiences/campaigns/${encodeURIComponent(id)}/${action}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -257,6 +257,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       setNotice(action === 'review' ? `Campaign review recorded: ${decision}.` : action === 'publish' ? 'Campaign published or scheduled.' : action === 'archive' ? 'Campaign archived.' : 'Campaign paused.');
       setStepUp(''); setPassword(''); if (decision) setReviewNotes(''); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Campaign action failed.'); }
+    finally { setSaving(false); }
   }
 
   async function saveSettings() {
@@ -352,6 +353,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
 
   async function reviewMerchant(id: string, decision: 'approve' | 'reject' | 'suspend') {
     if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code.' : 'Enter your admin password.'); return; }
+    setSaving(true); setError(''); setNotice('');
     try {
       const response = await fetch(`/api/experiences/merchants/${encodeURIComponent(id)}/${decision}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(stepUpPayload()),
@@ -360,6 +362,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       if (!response.ok) throw new Error(data?.message || 'Could not review merchant.');
       setNotice(decision === 'suspend' ? 'Merchant suspended.' : `Merchant ${decision}d.`); setStepUp(''); setPassword(''); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Merchant review failed.'); }
+    finally { setSaving(false); }
   }
 
   const statusClass = (status: string) => status === 'PUBLISHED' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
@@ -482,10 +485,10 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
           <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusClass(item.status)}`}>{item.status.replaceAll('_',' ')}</span></div><p className="mt-1 text-xs text-slate-500">{item.channel.replaceAll('_',' ')} · {item.style} · {item.presentation}</p><p className="mt-2 text-xs text-slate-500">{item.placements.map((p) => `${p.pageKey} / ${p.slotKey}`).join(' · ')}</p></div>
           <div className="flex flex-wrap gap-2">
             {['ZANNYPAY','APPROVED_BUSINESS'].includes(item.channel) && ['DRAFT','PAUSED'].includes(item.status) && <button onClick={() => beginEdit(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Edit</button>}
-            {item.status === 'PENDING_REVIEW' && <><button onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void campaignAction(item.id, 'review', 'CHANGES_REQUESTED')} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-900 dark:text-amber-300">Request changes</button><button onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
-            {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
-            {item.status === 'PUBLISHED' && <button onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}
-            {!['PUBLISHED','SCHEDULED','ARCHIVED'].includes(item.status) && <button onClick={() => void campaignAction(item.id, 'archive')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Archive</button>}
+            {item.status === 'PENDING_REVIEW' && <><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'CHANGES_REQUESTED')} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-900 dark:text-amber-300">Request changes</button><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
+            {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button disabled={saving} onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
+            {item.status === 'PUBLISHED' && <button disabled={saving} onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}
+            {!['PUBLISHED','SCHEDULED','ARCHIVED'].includes(item.status) && <button disabled={saving} onClick={() => void campaignAction(item.id, 'archive')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Archive</button>}
           </div></div>
         </article>)}</div>}
       </section>
@@ -523,7 +526,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
 
       <section className={cardClass}>
         <div className="mb-4 flex items-center gap-2"><Store className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Merchant approval queue</h2><p className="text-xs text-slate-500">Approved status allows campaign submission, not automatic campaign publication.</p></div></div>
-        {merchants.length === 0 ? <p className="text-sm text-slate-500">No merchant profiles.</p> : <div className="space-y-2">{merchants.map((merchant) => <div key={merchant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div><div className="text-sm font-semibold text-slate-900 dark:text-white">{merchant.businessName}</div><div className="text-xs text-slate-500">{merchant.status.replaceAll('_',' ')}{merchant.ownerUserId ? ' · owner linked' : ' · no owner linked'}</div></div>{merchant.status === 'PENDING_REVIEW' && <div className="flex gap-2"><button onClick={() => void reviewMerchant(merchant.id, 'approve')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void reviewMerchant(merchant.id, 'reject')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></div>}{merchant.status === 'APPROVED' && <button onClick={() => void reviewMerchant(merchant.id, 'suspend')} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Suspend</button>}</div>)}</div>}
+        {merchants.length === 0 ? <p className="text-sm text-slate-500">No merchant profiles.</p> : <div className="space-y-2">{merchants.map((merchant) => <div key={merchant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div><div className="text-sm font-semibold text-slate-900 dark:text-white">{merchant.businessName}</div><div className="text-xs text-slate-500">{merchant.status.replaceAll('_',' ')}{merchant.ownerUserId ? ' · owner linked' : ' · no owner linked'}</div></div>{merchant.status === 'PENDING_REVIEW' && <div className="flex gap-2"><button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'approve')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'reject')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></div>}{merchant.status === 'APPROVED' && <button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'suspend')} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Suspend</button>}</div>)}</div>}
       </section>
     </div>
   );

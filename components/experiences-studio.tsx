@@ -55,6 +55,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const [merchantForm, setMerchantForm] = useState({ businessName: '', ownerUserId: '', websiteUrl: '', contactEmail: '' });
   const [stepUp, setStepUp] = useState('');
   const [password, setPassword] = useState('');
+  const [reviewNotes, setReviewNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -174,12 +175,12 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
     try {
       const response = await fetch(`/api/experiences/campaigns/${encodeURIComponent(id)}/${action}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...stepUpPayload(), ...(decision ? { decision } : {}) }),
+        body: JSON.stringify({ ...stepUpPayload(), ...(decision ? { decision, notes: reviewNotes || undefined } : {}) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || `Could not ${action} campaign.`);
       setNotice(action === 'review' ? `Campaign review recorded: ${decision}.` : action === 'publish' ? 'Campaign published or scheduled.' : 'Campaign paused.');
-      setStepUp(''); setPassword(''); await load();
+      setStepUp(''); setPassword(''); if (decision) setReviewNotes(''); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Campaign action failed.'); }
   }
 
@@ -317,6 +318,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
           <section className={cardClass}>
             <div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-slate-900 dark:text-white">Step-up authorization</h2><p className="text-xs text-slate-500">Required for publish, review and global safety changes.</p></div><ShieldCheck className="text-cyan-600" size={19}/></div>
             <StepUpFields twoFactorEnabled={twoFactorEnabled} stepUp={stepUp} password={password} setStepUp={setStepUp} setPassword={setPassword}/>
+            <div className="mt-3"><label className={labelClass}>Merchant review notes (optional)</label><textarea rows={2} maxLength={1000} className={inputClass} value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} placeholder="Explain any changes required or the reason for rejection."/></div>
           </section>
           <section className={cardClass}>
             <div className="mb-4 flex items-center gap-2"><Store className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Merchant onboarding</h2><p className="text-xs text-slate-500">External businesses require manual approval before submitting campaigns.</p></div></div>
@@ -337,7 +339,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
           <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusClass(item.status)}`}>{item.status.replaceAll('_',' ')}</span></div><p className="mt-1 text-xs text-slate-500">{item.channel.replaceAll('_',' ')} · {item.style} · {item.presentation}</p><p className="mt-2 text-xs text-slate-500">{item.placements.map((p) => `${p.pageKey} / ${p.slotKey}`).join(' · ')}</p></div>
           <div className="flex flex-wrap gap-2">
             {item.channel === 'ZANNYPAY' && ['DRAFT','PAUSED'].includes(item.status) && <button onClick={() => beginEdit(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Edit</button>}
-            {item.status === 'PENDING_REVIEW' && <><button onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
+            {item.status === 'PENDING_REVIEW' && <><button onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void campaignAction(item.id, 'review', 'CHANGES_REQUESTED')} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-900 dark:text-amber-300">Request changes</button><button onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
             {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
             {item.status === 'PUBLISHED' && <button onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}
           </div></div>

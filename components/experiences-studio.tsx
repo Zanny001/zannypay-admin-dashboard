@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, CheckCircle2, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck,
+  Activity, CheckCircle2, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Video,
   Sparkles, Store, X,
 } from 'lucide-react';
 
@@ -378,7 +378,9 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
               <div className={form.style === 'CINEMATIC' ? 'py-7' : form.style === 'MINIMAL' ? 'py-2' : 'py-4'}>
                 <div className="text-xl font-bold tracking-tight">{form.title || 'Your campaign headline'}</div>
                 <p className="mt-2 text-sm leading-6 text-blue-100/80">{form.summary || 'A beautiful, non-intrusive customer experience preview.'}</p>
-                {form.style === 'CINEMATIC' && <div className="mt-5 flex h-20 items-center justify-center rounded-xl border border-cyan-200/20 bg-cyan-300/10"><Sparkles className="text-cyan-200" size={28}/></div>}
+                {form.assetUrl && form.assetKind === 'image' && <div className="mt-4 h-32 rounded-xl border border-cyan-200/20 bg-cover bg-center" role="img" aria-label="Campaign image preview" style={{ backgroundImage: `url("${form.assetUrl}")` }}/>}
+                {form.assetUrl && form.assetKind === 'video' && <div className="mt-4 flex h-20 items-center justify-center gap-2 rounded-xl border border-cyan-200/20 bg-cyan-300/10"><Video size={20} className="text-cyan-100"/><span className="text-xs font-semibold text-cyan-100">Video creative attached</span></div>}
+                {form.style === 'CINEMATIC' && <div className="mt-5 flex h-16 items-center justify-center rounded-xl border border-cyan-200/20 bg-cyan-300/10"><Sparkles className="text-cyan-200" size={28}/></div>}
                 {form.actionLabel && <span className="mt-4 inline-flex rounded-lg bg-cyan-400 px-4 py-2 text-xs font-bold text-[#06194A]">{form.actionLabel}</span>}
               </div>
             </div>

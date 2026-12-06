@@ -1,48 +1,55 @@
 /** @type {import('next').NextConfig} */
 
-// Security headers applied to every response. This dashboard is an
-// internal money-ops surface: it renders no third-party content and
-// frames nothing, so the policy can be strict.
-//
-// CSP note: script-src includes 'unsafe-inline' because Next.js 14 App
-// Router injects inline bootstrap scripts; dropping it requires a nonce
-// pipeline (middleware-generated, per-request). That is the correct
-// longer-term move — tracked in the hardening roadmap — but shipping a
-// broken CSP that blocks the app's own scripts is worse than a partial
-// one. Everything else is as tight as the app allows today.
+function allowedOrigins(value = '') {
+  return value.split(',').map((entry) => entry.trim()).filter(Boolean).flatMap((entry) => {
+    try {
+      const url = new URL(entry);
+      const isHttpsOrigin = url.protocol === 'https:' && url.origin === entry;
+      const isLocalDevelopmentOrigin = process.env.NODE_ENV !== 'production'
+        && url.protocol === 'http:'
+        && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+        && url.origin === entry;
+      return isHttpsOrigin || isLocalDevelopmentOrigin ? [url.origin] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+const mediaOrigins = allowedOrigins(process.env.EXPERIENCES_MEDIA_ORIGINS).join(' ');
+const uploadOrigins = allowedOrigins(process.env.EXPERIENCES_UPLOAD_ORIGINS).join(' ');
+
+// Security headers applied to every response. Remote campaign media and
+// direct-to-object-storage uploads are limited to explicitly configured
+// origins; the browser still talks to the backend through same-origin BFF routes.
 const securityHeaders = [
-  // Never allow this app to be iframed (clickjacking protection).
   { key: 'X-Frame-Options', value: 'DENY' },
-  // Stop browsers from MIME-sniffing responses into executable content.
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  // Don't leak full URLs to third parties on navigation.
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  // Enforce HTTPS for two years, subdomains included (production only —
-  // HSTS over plain HTTP localhost breaks local dev).
   ...(process.env.NODE_ENV === 'production'
     ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' }]
     : []),
-  // No camera/mic/geolocation usage anywhere in the admin app.
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   {
     key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'", // Tailwind + inline style attrs
-      "img-src 'self' data:",
+      "style-src 'self' 'unsafe-inline'",
+      `img-src 'self' data: ${mediaOrigins}`,
       "font-src 'self' data:",
-      "connect-src 'self'", // browser only ever talks to same-origin /api routes
+      `media-src 'self' blob: ${mediaOrigins}`,
+      `connect-src 'self' ${uploadOrigins}`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
+      "object-src 'none'",
     ].join('; '),
   },
 ];
 
 const nextConfig = {
   reactStrictMode: true,
-  // Don't advertise the framework/version in response headers.
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

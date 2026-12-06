@@ -451,20 +451,100 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
         </section>
 
         <div className="space-y-6">
-          {preview && <section className={cardClass}>
-            <div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-slate-900 dark:text-white">Live creative preview</h2><p className="text-xs text-slate-500">Illustrative preview of the selected treatment.</p></div><Eye size={18} className="text-cyan-600"/></div>
-            <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#06194A] via-[#0B2865] to-[#08769A] p-5 text-white">
-              <div className="mb-4 flex items-center justify-between"><span className="rounded-full border border-cyan-200/30 bg-cyan-200/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-100">{form.style} · {form.presentation}</span><X size={16} className="text-white/70"/></div>
-              <div className={form.style === 'CINEMATIC' ? 'py-7' : form.style === 'MINIMAL' ? 'py-2' : 'py-4'}>
-                <div className="text-xl font-bold tracking-tight">{form.title || 'Your campaign headline'}</div>
-                <p className="mt-2 text-sm leading-6 text-blue-100/80">{form.summary || 'A beautiful, non-intrusive customer experience preview.'}</p>
-                {form.assetUrl && form.assetKind === 'image' && <div className="mt-4 h-32 rounded-xl border border-cyan-200/20 bg-cover bg-center" role="img" aria-label="Campaign image preview" style={{ backgroundImage: `url("${form.assetUrl}")` }}/>}
-                {form.assetUrl && form.assetKind === 'video' && <div className="mt-4 flex h-20 items-center justify-center gap-2 rounded-xl border border-cyan-200/20 bg-cyan-300/10"><Video size={20} className="text-cyan-100"/><span className="text-xs font-semibold text-cyan-100">Video creative attached</span></div>}
-                {form.style === 'CINEMATIC' && <div className="mt-5 flex h-16 items-center justify-center rounded-xl border border-cyan-200/20 bg-cyan-300/10"><Sparkles className="text-cyan-200" size={28}/></div>}
-                {form.actionLabel && <span className="mt-4 inline-flex rounded-lg bg-cyan-400 px-4 py-2 text-xs font-bold text-[#06194A]">{form.actionLabel}</span>}
+          {preview && (
+            <section className={cardClass}>
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="font-semibold text-slate-900 dark:text-white">Mobile-aligned creative preview</h2>
+                  <p className="text-xs text-slate-500">Live preview of campaign content, visual style and placement treatment.</p>
+                </div>
+                <Eye size={18} className="text-cyan-600"/>
               </div>
-            </div>
-          </section>}
+              <div className="mx-auto max-w-[390px] rounded-[30px] border-[8px] border-slate-900 bg-slate-100 p-3 shadow-xl">
+                <div className="mb-3 flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-[#06194A]">
+                  <span>ZannyPay</span><span className="tracking-widest">•••</span>
+                </div>
+                <div className="relative min-h-[330px] overflow-hidden rounded-2xl bg-gradient-to-b from-slate-200 to-slate-100 p-3">
+                  {form.presentation === 'FLOATING' ? (
+                    <div className="space-y-3 opacity-50">
+                      <div className="h-16 rounded-xl bg-white"/>
+                      <div className="h-24 rounded-xl bg-white"/>
+                      <div className="h-12 rounded-xl bg-white"/>
+                    </div>
+                  ) : null}
+                  {form.presentation === 'CAROUSEL' ? (
+                    <div className="absolute inset-y-16 right-[-82px] w-24 rounded-2xl bg-white/70 shadow-sm"/>
+                  ) : null}
+                  <div className={`relative overflow-hidden rounded-2xl border p-4 shadow-sm transition-all ${
+                    form.style === 'MINIMAL'
+                      ? 'border-slate-200 bg-white text-[#06194A]'
+                      : form.style === 'CINEMATIC'
+                        ? 'border-cyan-200/40 bg-gradient-to-br from-[#06194A] via-[#0B2865] to-[#075078] text-white shadow-cyan-900/20'
+                        : 'border-cyan-200/30 bg-gradient-to-br from-[#06194A] to-[#075078] text-white'
+                  } ${
+                    form.presentation === 'FLOATING' ? 'absolute bottom-4 right-3 z-10 w-[82%] shadow-2xl' : ''
+                  } ${
+                    form.presentation === 'BANNER' ? 'flex items-center gap-3' : ''
+                  } ${
+                    form.presentation === 'IMMERSIVE' ? 'flex min-h-[300px] flex-col justify-center' : ''
+                  }`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider ${
+                        form.style === 'MINIMAL' ? 'bg-cyan-50 text-cyan-800' : 'border border-cyan-200/30 bg-cyan-200/10 text-cyan-100'
+                      }`}>{form.style} · {form.presentation}</span>
+                      <X size={15} className={form.style === 'MINIMAL' ? 'text-slate-400' : 'text-white/70'}/>
+                    </div>
+                    <div className={form.presentation === 'BANNER' ? 'min-w-0 flex-1' : 'mt-3'}>
+                      <div className={`text-lg font-extrabold tracking-tight ${
+                        form.style === 'MINIMAL' ? 'text-[#06194A]' : 'text-white'
+                      }`}>{form.title || 'Your campaign headline'}</div>
+                      <p className={`mt-2 text-xs leading-5 ${
+                        form.style === 'MINIMAL' ? 'text-slate-600' : 'text-blue-100/85'
+                      }`}>{form.summary || 'A beautiful, non-intrusive customer experience preview.'}</p>
+                      {form.body && form.style !== 'MINIMAL' && form.presentation !== 'FLOATING' ? (
+                        <p className="mt-2 line-clamp-3 text-[11px] leading-5 text-blue-100/80">{form.body}</p>
+                      ) : null}
+                    </div>
+                    {form.assetUrl && form.assetKind === 'image' ? (
+                      <div className={`mt-4 h-28 rounded-xl border border-cyan-200/20 bg-cover bg-center ${
+                        form.presentation === 'BANNER' ? 'w-24 shrink-0' : 'w-full'
+                      }`} role="img" aria-label="Campaign image preview" style={{ backgroundImage: `url("${form.assetUrl}")` }}/>
+                    ) : null}
+                    {form.assetUrl && form.assetKind === 'video' ? (
+                      <video
+                        className={`mt-4 max-h-40 rounded-xl border border-cyan-200/20 bg-black object-contain ${
+                          form.presentation === 'BANNER' ? 'w-24 shrink-0' : 'w-full'
+                        }`}
+                        src={form.assetUrl}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        aria-label="Campaign video preview"
+                      />
+                    ) : null}
+                    {form.style === 'CINEMATIC' ? (
+                      <div className="mt-4 flex h-10 items-center justify-center rounded-xl border border-cyan-200/20 bg-cyan-300/10">
+                        <Sparkles className="text-cyan-200" size={21}/>
+                      </div>
+                    ) : null}
+                    {form.actionLabel ? (
+                      <span className="mt-4 inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-3 py-2 text-[10px] font-extrabold text-[#06194A]">
+                        {form.actionLabel}<span aria-hidden="true">→</span>
+                      </span>
+                    ) : null}
+                  </div>
+                  {form.presentation === 'CAROUSEL' ? (
+                    <div className="mt-3 flex justify-center gap-1.5">
+                      <span className="h-1.5 w-5 rounded-full bg-[#22B8E6]"/>
+                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400"/>
+                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400"/>
+                    </div>
+                  ) : null}
+                </div>
+                <p className="mt-2 text-center text-[9px] text-slate-500">Illustrative device frame · final sizing adapts to device and platform</p>
+              </div>
+            </section>
+          )}
 
           <section className={cardClass}>
             <div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-slate-900 dark:text-white">Step-up authorization</h2><p className="text-xs text-slate-500">Required for publish, review and global safety changes.</p></div><ShieldCheck className="text-cyan-600" size={19}/></div>

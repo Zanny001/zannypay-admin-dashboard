@@ -79,3 +79,12 @@ item or button here is a UX nicety, not the actual security boundary.
   minimum integration tests around the auth flow and the fraud
   confirm/dismiss actions before relying on this in production.
 - No dark mode, no i18n — internal tool, single locale assumed.
+
+## Experiences Studio media origins
+
+The admin dashboard applies a strict Content Security Policy. To preview uploaded campaign images/videos and upload directly to S3-compatible storage, configure these server-side environment variables in the admin deployment:
+
+- `EXPERIENCES_MEDIA_ORIGINS`: comma-separated HTTPS origins that serve campaign images and videos (for example, the public bucket/CDN origin).
+- `EXPERIENCES_UPLOAD_ORIGINS`: comma-separated HTTPS origins that receive presigned browser PUT uploads (for example, the S3-compatible endpoint origin).
+
+Use origins only, without paths or trailing routes. Local HTTP loopback origins are accepted only outside production. Keep the storage bucket CORS policy aligned with the admin dashboard origin, `PUT`, and the `Content-Type` header. These variables are origin allowlists, not credentials; never put storage keys or secrets in them.

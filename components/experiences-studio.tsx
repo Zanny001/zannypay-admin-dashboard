@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Eye, ImagePlus, Megaphone, Pause, Play, Plus, RefreshCw, ShieldCheck,
+  Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck,
   Sparkles, Store, X,
 } from 'lucide-react';
 

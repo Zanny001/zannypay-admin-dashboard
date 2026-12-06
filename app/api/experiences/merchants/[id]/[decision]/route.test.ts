@@ -1,3 +1,5 @@
+/** @jest-environment node */
+
 import { POST } from './route';
 import { backendFetch } from '@/lib/api';
 

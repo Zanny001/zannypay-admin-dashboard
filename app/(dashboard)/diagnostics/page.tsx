@@ -7,6 +7,7 @@ import { Badge, Button, Card, ErrorBanner } from '@/components/ui';
 
 type Integration = { configured: boolean; status: 'configured' | 'missing_credentials' | 'not_integrated'; note: string };
 type Diagnostics = { generatedAt: string; disclaimer: string; integrations: Record<string, Integration> };
+type HealthStatus = { status: 'ok' | 'error'; database: 'connected' | 'unreachable'; timestamp: string };
 type ClientFault = {
   id: string;
   properties: Record<string, string>;
@@ -18,6 +19,8 @@ const label = (value: string) => value.replace(/([A-Z])/g, ' $1').replace(/^./, 
 export default function DiagnosticsPage() {
   const [data, setData] = useState<Diagnostics | null>(null);
   const [faults, setFaults] = useState<ClientFault[]>([]);
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [healthError, setHealthError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [faultError, setFaultError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,9 +29,11 @@ export default function DiagnosticsPage() {
     setLoading(true);
     setError(null);
     setFaultError(null);
-    const [statusResult, faultResult] = await Promise.allSettled([
+    setHealthError(null);
+    const [statusResult, faultResult, healthResult] = await Promise.allSettled([
       apiFetch('/system/integrations/status'),
       apiFetch('/admin/analytics/events/faults?limit=50'),
+      apiFetch('/health'),
     ]);
 
     if (statusResult.status === 'fulfilled') {
@@ -43,6 +48,13 @@ export default function DiagnosticsPage() {
     } else {
       const failure = faultResult.reason as ClientApiError;
       setFaultError(failure.message || 'Could not load recent client faults.');
+    }
+
+    if (healthResult.status === 'fulfilled') {
+      setHealth(healthResult.value as HealthStatus);
+    } else {
+      setHealth(null);
+      setHealthError('Backend or database health check could not be reached.');
     }
     setLoading(false);
   }, []);
@@ -62,6 +74,17 @@ export default function DiagnosticsPage() {
         <Button onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh</Button>
       </div>
       {error && <ErrorBanner message={error} />}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p className="font-medium text-slate-800 dark:text-slate-100">Backend and database health</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{healthError || (health ? `Backend: ${health.status} · Database: ${health.database}` : 'Checking backend connectivity…')}</p>
+          </div>
+          <Badge tone={health?.status === 'ok' && health.database === 'connected' ? 'green' : healthError ? 'red' : 'slate'}>
+            {health?.status === 'ok' && health.database === 'connected' ? 'healthy' : healthError ? 'unreachable' : 'checking'}
+          </Badge>
+        </div>
+      </Card>
       <div className="grid gap-3 sm:grid-cols-3">
         <Card><div className="flex items-center gap-2 text-sm text-slate-500"><Activity size={16} /> Integrations checked</div><p className="mt-2 text-2xl font-semibold">{items.length}</p></Card>
         <Card><div className="flex items-center gap-2 text-sm text-amber-600"><AlertTriangle size={16} /> Missing credentials</div><p className="mt-2 text-2xl font-semibold">{missing}</p></Card>

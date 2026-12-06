@@ -1,5 +1,5 @@
 name: CI
-# Re-run admin lint, typecheck and build with explicit listing step-up controls; no hosting deployment.
+# Verify final marketplace listing review-note placement and admin build; no hosting deployment.
 
 on:
   push:

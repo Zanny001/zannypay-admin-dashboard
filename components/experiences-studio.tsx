@@ -239,7 +239,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || `Could not ${action} campaign.`);
-      setNotice(action === 'review' ? `Campaign review recorded: ${decision}.` : action === 'publish' ? 'Campaign published or scheduled.' : 'Campaign paused.');
+      setNotice(action === 'review' ? `Campaign review recorded: ${decision}.` : action === 'publish' ? 'Campaign published or scheduled.' : action === 'archive' ? 'Campaign archived.' : 'Campaign paused.');
       setStepUp(''); setPassword(''); if (decision) setReviewNotes(''); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Campaign action failed.'); }
   }

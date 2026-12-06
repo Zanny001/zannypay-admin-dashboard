@@ -1,5 +1,5 @@
 name: CI
-# Re-run admin lint, typecheck and build with listing management and review actions; no hosting deployment.
+# Re-run admin lint, typecheck and build with explicit listing step-up controls; no hosting deployment.
 
 on:
   push:

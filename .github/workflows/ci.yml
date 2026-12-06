@@ -1,5 +1,5 @@
 name: CI
-# Validate campaign studio, merchant approvals, product listings, analytics and protected media uploads; no hosting deployment.
+# Re-run admin lint, typecheck and build with listing management and review actions; no hosting deployment.
 
 on:
   push:

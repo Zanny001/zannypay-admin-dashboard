@@ -101,7 +101,7 @@ export default function DiagnosticsPage() {
                     <span className="text-xs text-slate-400">{new Date(fault.createdAt).toLocaleString()}</span>
                   </div>
                   <p className="font-mono text-xs text-slate-500">Request ID: {fault.properties.requestId || 'Unavailable'}</p>
-                  {fault.properties.componentStack && <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">{fault.properties.componentStack}</pre>}
+                  {(fault.properties.componentStack || fault.properties.stackTrace) && <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">{fault.properties.componentStack || fault.properties.stackTrace}</pre>}
                 </div>
               ))}
             </div>

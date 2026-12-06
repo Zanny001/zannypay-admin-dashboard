@@ -221,7 +221,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || 'Could not review merchant.');
-      setNotice(`Merchant ${decision}d.`); setStepUp(''); setPassword(''); await load();
+      setNotice(decision === 'suspend' ? 'Merchant suspended.' : `Merchant ${decision}d.`); setStepUp(''); setPassword(''); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Merchant review failed.'); }
   }
 
@@ -272,7 +272,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             <div><label className={labelClass}>Content category</label><select className={inputClass} value={form.kind} onChange={(e) => update('kind', e.target.value)}>{[['ADVERT','Advertisement'],['SALE','Sale'],['PROMOTION','Promotion'],['INFORMATION','Information'],['ANNOUNCEMENT','Announcement'],['EVENT','Event'],['PRODUCT','Product'],['SERVICE','Service'],['VIDEO','Video campaign'],['TRADE','Trade'],['UPDATE','Update']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><label className={labelClass}>Visual experience</label><select className={inputClass} value={form.style} onChange={(e) => update('style', e.target.value)}><option value="CINEMATIC">Cinematic</option><option value="BALANCED">Balanced</option><option value="MINIMAL">Minimal</option></select></div>
-              <div><label className={labelClass}>Presentation</label><select className={inputClass} value={form.presentation} onChange={(e) => { update('presentation', e.target.value); update('placements', e.target.value === 'FLOATING' ? ['HOME:HOME_FLOATING'] : ['HOME:HOME_INLINE']); }}><option value="INLINE">Inline</option><option value="BANNER">Banner</option><option value="CAROUSEL">Carousel</option><option value="FLOATING">Floating panel</option><option value="BOTTOM_SHEET">Bottom sheet</option><option value="IMMERSIVE">Immersive</option></select></div>
+              <div><label className={labelClass}>Presentation</label><select className={inputClass} value={form.presentation} onChange={(e) => { update('presentation', e.target.value); update('placements', e.target.value === 'FLOATING' ? ['HOME:HOME_FLOATING'] : ['HOME:HOME_INLINE']); }}><option value="INLINE">Inline</option><option value="BANNER">Banner</option><option value="CAROUSEL">Carousel</option><option value="FLOATING">Floating panel</option><option value="IMMERSIVE">Immersive</option></select></div>
             </div>
             <div><label className={labelClass}>Eligible page placements</label><div className="mt-2 grid gap-2 sm:grid-cols-2">{PLACEMENTS.filter((item) => form.presentation !== 'FLOATING' ? !item.value.endsWith('_FLOATING') : item.value.endsWith('_FLOATING')).map((item) => <label key={item.value} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700"><input type="checkbox" checked={form.placements.includes(item.value)} onChange={() => togglePlacement(item.value)} className="accent-cyan-600"/>{item.label}</label>)}</div></div>
             <div className="grid gap-3 sm:grid-cols-2">

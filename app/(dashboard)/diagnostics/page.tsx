@@ -9,7 +9,6 @@ type Integration = { configured: boolean; status: 'configured' | 'missing_creden
 type Diagnostics = { generatedAt: string; disclaimer: string; integrations: Record<string, Integration> };
 type ClientFault = {
   id: string;
-  userId: string | null;
   properties: Record<string, string>;
   createdAt: string;
 };

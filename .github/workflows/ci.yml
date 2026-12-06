@@ -1,4 +1,5 @@
 name: CI
+# Validate the isolated Experiences Studio branch on push; no hosting deployment is configured here.
 
 on:
   push:

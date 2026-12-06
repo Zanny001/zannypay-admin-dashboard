@@ -30,7 +30,7 @@ export async function apiFetch(path: string, init?: RequestInit) {
       headers: {
         'Content-Type': 'application/json',
         'x-request-id': requestId,
-        'x-client-screen': screen.slice(0, 80),
+        'x-client-screen': screen.replace(/[^a-zA-Z0-9 _.-]/g, '_').slice(0, 80),
         ...(init?.headers as Record<string, string> | undefined),
       },
       cache: 'no-store',

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, CheckCircle2, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Video,
+  Activity, CheckCircle2, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck, ShoppingBag, Video,
   Sparkles, Store, X,
 } from 'lucide-react';
 
@@ -50,6 +50,8 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [settings, setSettings] = useState<Settings>({ enabled: false, floatingEnabled: false });
   const [analytics, setAnalytics] = useState<AnalyticsRow[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [listingForm, setListingForm] = useState({ merchantProfileId: '', kind: 'PRODUCT', title: '', description: '', category: '', price: '', imageUrl: '', actionLabel: 'View details', actionUrl: '' });
   const [form, setForm] = useState<FormState>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [merchantForm, setMerchantForm] = useState({ businessName: '', ownerUserId: '', websiteUrl: '', contactEmail: '' });
@@ -66,23 +68,26 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const [campaignResponse, merchantResponse, settingsResponse, analyticsResponse] = await Promise.all([
+      const [campaignResponse, merchantResponse, settingsResponse, analyticsResponse, listingResponse] = await Promise.all([
         fetch('/api/experiences/campaigns', { cache: 'no-store' }),
         fetch('/api/experiences/merchants', { cache: 'no-store' }),
         fetch('/api/experiences/settings', { cache: 'no-store' }),
         fetch('/api/experiences/analytics', { cache: 'no-store' }),
+        fetch('/api/experiences/listings', { cache: 'no-store' }),
       ]);
-      const [campaignData, merchantData, settingsData, analyticsData] = await Promise.all([
-        campaignResponse.json(), merchantResponse.json(), settingsResponse.json(), analyticsResponse.json(),
+      const [campaignData, merchantData, settingsData, analyticsData, listingData] = await Promise.all([
+        campaignResponse.json(), merchantResponse.json(), settingsResponse.json(), analyticsResponse.json(), listingResponse.json(),
       ]);
       if (!campaignResponse.ok) throw new Error(campaignData?.message || 'Could not load campaigns.');
       if (!merchantResponse.ok) throw new Error(merchantData?.message || 'Could not load merchants.');
       if (!settingsResponse.ok) throw new Error(settingsData?.message || 'Could not load experience settings.');
       if (!analyticsResponse.ok) throw new Error(analyticsData?.message || 'Could not load campaign analytics.');
+      if (!listingResponse.ok) throw new Error(listingData?.message || 'Could not load merchant listings.');
       setCampaigns(Array.isArray(campaignData) ? campaignData : []);
       setMerchants(Array.isArray(merchantData) ? merchantData : []);
       setSettings({ enabled: !!settingsData.enabled, floatingEnabled: !!settingsData.floatingEnabled });
       setAnalytics(Array.isArray(analyticsData) ? analyticsData : []);
+      setListings(Array.isArray(listingData) ? listingData : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Experiences Studio could not load.');
     } finally { setLoading(false); }
@@ -428,6 +433,23 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       <section className={cardClass}>
         <div className="mb-4 flex items-center gap-2"><ImagePlus className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Campaign media library</h2><p className="text-xs text-slate-500">Assets currently attached to campaign records.</p></div></div>
         {mediaAssets.length === 0 ? <p className="text-sm text-slate-500">No campaign media uploaded yet.</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{mediaAssets.map((asset, index) => <a key={`${asset.campaignId}-${index}`} href={asset.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-cyan-400 dark:border-slate-800"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300">{asset.kind === 'video' ? <Play size={16}/> : <ImagePlus size={16}/>}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">{asset.campaignTitle}</span><span className="block truncate text-xs text-slate-500">{asset.kind} · {asset.mimeType}</span></span></a>)}</div>}
+      </section>
+
+      <section className={cardClass}>
+        <div className="mb-4 flex items-center gap-2"><ShoppingBag className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Marketplace product and service listings</h2><p className="text-xs text-slate-500">Listings are discovery-only. No checkout, payment or settlement is enabled.</p></div></div>
+        <form onSubmit={submitListing} className="grid gap-3 md:grid-cols-2">
+          <div><label className={labelClass}>Approved merchant</label><select required className={inputClass} value={listingForm.merchantProfileId} onChange={(e) => setListingForm((v) => ({...v, merchantProfileId:e.target.value}))}><option value="">Select merchant</option>{merchants.filter((merchant) => merchant.status === 'APPROVED').map((merchant) => <option key={merchant.id} value={merchant.id}>{merchant.businessName}</option>)}</select></div>
+          <div><label className={labelClass}>Listing type</label><select className={inputClass} value={listingForm.kind} onChange={(e) => setListingForm((v) => ({...v, kind:e.target.value}))}><option value="PRODUCT">Product</option><option value="SERVICE">Service</option></select></div>
+          <div><label className={labelClass}>Title</label><input required maxLength={120} className={inputClass} value={listingForm.title} onChange={(e) => setListingForm((v) => ({...v, title:e.target.value}))}/></div>
+          <div><label className={labelClass}>Category</label><input required maxLength={80} className={inputClass} value={listingForm.category} onChange={(e) => setListingForm((v) => ({...v, category:e.target.value}))}/></div>
+          <div><label className={labelClass}>Price (NGN, optional)</label><input type="number" min="0" step="0.01" className={inputClass} value={listingForm.price} onChange={(e) => setListingForm((v) => ({...v, price:e.target.value}))}/></div>
+          <div><label className={labelClass}>Image HTTPS URL (optional)</label><input type="url" className={inputClass} value={listingForm.imageUrl} onChange={(e) => setListingForm((v) => ({...v, imageUrl:e.target.value}))}/></div>
+          <div className="md:col-span-2"><label className={labelClass}>Description</label><textarea rows={2} maxLength={2000} className={inputClass} value={listingForm.description} onChange={(e) => setListingForm((v) => ({...v, description:e.target.value}))}/></div>
+          <div><label className={labelClass}>Action label</label><input maxLength={40} className={inputClass} value={listingForm.actionLabel} onChange={(e) => setListingForm((v) => ({...v, actionLabel:e.target.value}))}/></div>
+          <div><label className={labelClass}>External details / enquiry URL</label><input type="url" className={inputClass} value={listingForm.actionUrl} onChange={(e) => setListingForm((v) => ({...v, actionUrl:e.target.value}))}/></div>
+          <div className="md:col-span-2"><button disabled={saving || !merchants.some((merchant) => merchant.id === listingForm.merchantProfileId && merchant.status === 'APPROVED')} className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><Plus size={16}/>Create listing for review</button></div>
+        </form>
+        <div className="mt-5 space-y-3">{listings.map((listing) => <div key={listing.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{listing.title} · {listing.kind}</p><p className="text-xs text-slate-500">{listing.merchantProfile?.businessName || 'Merchant'} · {listing.category} · {listing.price == null ? 'Price on enquiry' : `₦${Number(listing.price).toLocaleString()}`}</p><p className="text-xs text-slate-500">Status: {listing.status}</p></div><div className="flex gap-2">{listing.status === 'PENDING_REVIEW' && <><button disabled={saving} onClick={() => void reviewListing(listing.id, 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button disabled={saving} onClick={() => void reviewListing(listing.id, 'CHANGES_REQUESTED')} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-700">Request changes</button><button disabled={saving} onClick={() => void reviewListing(listing.id, 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}{listing.status !== 'ARCHIVED' && <button disabled={saving} onClick={() => void archiveListing(listing.id)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Archive</button>}</div></div>)}</div>
       </section>
 
       <section className={cardClass}>

@@ -10,7 +10,7 @@ type Campaign = {
   id: string; title: string; summary?: string | null; body?: string | null; kind?: string; channel: string;
   status: string; style: string; presentation: string; targetPlatform?: string; priority?: number;
   frequencyCap?: number; cooldownHours?: number; startsAt?: string | null;
-  endsAt?: string | null; actionUrl?: string | null; placements: { pageKey: string; slotKey: string }[];
+  endsAt?: string | null; actionLabel?: string | null; actionUrl?: string | null; placements: { pageKey: string; slotKey: string }[];
   assets?: { kind: string; url: string; mimeType: string }[];
   approvals?: { decision: string; notes?: string | null; reviewedAt: string }[];
 };

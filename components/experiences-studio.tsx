@@ -91,6 +91,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   useEffect(() => { void load(); }, [load]);
   const pendingCount = useMemo(() => campaigns.filter((item) => item.status === 'PENDING_REVIEW').length, [campaigns]);
   const publishedCount = useMemo(() => campaigns.filter((item) => item.status === 'PUBLISHED').length, [campaigns]);
+  const mediaAssets = useMemo(() => campaigns.flatMap((campaign) => (campaign.assets || []).map((asset) => ({ ...asset, campaignId: campaign.id, campaignTitle: campaign.title }))), [campaigns]);
   const metric = (type: string) => analytics.filter((row) => row.type === type).reduce((total, row) => total + row._count._all, 0);
 
   function beginEdit(item: Campaign) {
@@ -413,6 +414,11 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[['Impressions', metric('IMPRESSION')], ['Clicks', metric('CLICK')], ['Dismissals', metric('DISMISS')], ['Video starts', metric('VIDEO_START')]].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><div className="text-xs text-slate-500">{label}</div><div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{Number(value).toLocaleString()}</div></div>)}
         </div>
+      </section>
+
+      <section className={cardClass}>
+        <div className="mb-4 flex items-center gap-2"><ImagePlus className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Campaign media library</h2><p className="text-xs text-slate-500">Approved campaign assets currently attached to campaign records.</p></div></div>
+        {mediaAssets.length === 0 ? <p className="text-sm text-slate-500">No campaign media uploaded yet.</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{mediaAssets.map((asset, index) => <a key={`${asset.campaignId}-${index}`} href={asset.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-cyan-400 dark:border-slate-800"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300">{asset.kind === 'video' ? <Play size={16}/> : <ImagePlus size={16}/>}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">{asset.campaignTitle}</span><span className="block truncate text-xs text-slate-500">{asset.kind} · {asset.mimeType}</span></span></a>)}</div>}
       </section>
 
       <section className={cardClass}>

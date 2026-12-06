@@ -9,15 +9,23 @@ import { isSameOriginRequest, forbiddenOriginResponse } from '@/lib/rate-limit';
 async function handle(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path: routePath } = await context.params;
   const path = '/' + routePath.join('/');
-  const search = req.nextUrl.search; // includes the leading "?" or is ""
+  const search = req.nextUrl.search;
   const method = req.method;
+  const requestId = req.headers.get('x-request-id') || crypto.randomUUID();
+  const suppliedScreen = req.headers.get('x-client-screen') || path;
+  const diagnosticHeaders = {
+    'x-request-id': requestId,
+    'x-client-screen': suppliedScreen.slice(0, 80),
+  };
+  const withRequestId = (response: NextResponse) => {
+    response.headers.set('x-request-id', requestId);
+    return response;
+  };
 
   // CSRF backstop on top of SameSite=Lax: state-changing requests must
-  // provably originate from this app's own pages (Origin/Referer host
-  // match). GET/HEAD stay exempt — they're read-only and include health
-  // checks and direct-link exports.
+  // provably originate from this app's own pages (Origin/Referer host match).
   if (method !== 'GET' && method !== 'HEAD' && !isSameOriginRequest(req)) {
-    return forbiddenOriginResponse();
+    return withRequestId(forbiddenOriginResponse());
   }
 
   let body: string | undefined;
@@ -26,47 +34,49 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
     body = text.length > 0 ? text : undefined;
   }
 
-  // File downloads — CSV exports (AdminController's /transactions/export,
-  // /audit-logs/export) and the KYC decision PDF
-  // (ComplianceExportController's /kyc-record.pdf) — return a raw
-  // text/csv or application/pdf body, not JSON. backendFetch()'s always-
-  // parse-or-stringify behavior would mangle either into a JSON-quoted
-  // string (CSV) or silently corrupt binary data (PDF) and lose the
-  // filename either way. Detected by path shape rather than sniffing
-  // content-type before the request is made, since that's the one signal
-  // available up front — matches any path ending in "/export" or a file
-  // extension, which covers every download route this backend exposes
-  // today without needing this proxy updated every time a new one is added.
   const isFileDownload = method === 'GET' && (path.endsWith('/export') || /\.\w{2,4}$/.test(path));
 
   if (isFileDownload) {
     try {
-      const res = await rawBackendFetch(`${path}${search}`, { method });
+      const res = await rawBackendFetch(`${path}${search}`, {
+        method,
+        headers: diagnosticHeaders,
+      });
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({ message: 'Download failed.' }));
-        return NextResponse.json(errBody, { status: res.status });
+        return withRequestId(NextResponse.json(errBody, { status: res.status }));
       }
       const buffer = await res.arrayBuffer();
-      return new NextResponse(buffer, {
+      return withRequestId(new NextResponse(buffer, {
         status: 200,
         headers: {
           'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
           'Content-Disposition': res.headers.get('content-disposition') || 'attachment',
         },
-      });
-    } catch (error) {
-      return NextResponse.json({ message: 'Could not reach the ZannyPay admin API.' }, { status: 502 });
+      }));
+    } catch {
+      return withRequestId(NextResponse.json(
+        { message: 'Could not reach the ZannyPay admin API.', requestId },
+        { status: 502 },
+      ));
     }
   }
 
   try {
-    const result = await backendFetch(`${path}${search}`, { method, body });
-    return NextResponse.json(result ?? { success: true });
+    const result = await backendFetch(`${path}${search}`, {
+      method,
+      body,
+      headers: diagnosticHeaders,
+    });
+    return withRequestId(NextResponse.json(result ?? { success: true }));
   } catch (error) {
     if (error instanceof BackendError) {
-      return NextResponse.json(error.body ?? { message: error.message }, { status: error.status });
+      return withRequestId(NextResponse.json(error.body ?? { message: error.message, requestId }, { status: error.status }));
     }
-    return NextResponse.json({ message: 'Could not reach the ZannyPay admin API.' }, { status: 502 });
+    return withRequestId(NextResponse.json(
+      { message: 'Could not reach the ZannyPay admin API.', requestId },
+      { status: 502 },
+    ));
   }
 }
 

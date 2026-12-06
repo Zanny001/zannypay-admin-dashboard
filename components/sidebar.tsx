@@ -39,6 +39,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/loans', label: 'Loans', icon: Landmark, roles: ['SUPER_ADMIN', 'FINANCE_OFFICER'] },
   { href: '/ledger', label: 'Ledger', icon: Scale, roles: ['SUPER_ADMIN', 'FINANCE_OFFICER'] },
   { href: '/analytics', label: 'Analytics', icon: Activity },
+  { href: '/diagnostics', label: 'System Diagnostics', icon: Activity, roles: ['SUPER_ADMIN', 'FINANCE_OFFICER'] },
   { href: '/fraud', label: 'Fraud & Risk', icon: ShieldAlert, roles: ['SUPER_ADMIN', 'COMPLIANCE_OFFICER', 'FINANCE_OFFICER'], badgeKey: 'flaggedTransactions' },
   { href: '/announcements', label: 'Announcements', icon: Megaphone, roles: ['SUPER_ADMIN'] },
   { href: '/admins', label: 'Admins', icon: UserCog, roles: ['SUPER_ADMIN'] },

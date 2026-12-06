@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck,
+  Activity, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck,
   Sparkles, Store, X,
 } from 'lucide-react';
 
@@ -15,6 +15,7 @@ type Campaign = {
 };
 type Merchant = { id: string; businessName: string; status: string; ownerUserId?: string | null };
 type Settings = { enabled: boolean; floatingEnabled: boolean };
+type AnalyticsRow = { campaignId: string; type: string; _count: { _all: number } };
 type FormState = {
   title: string; summary: string; body: string; style: string; presentation: string;
   targetPlatform: string; priority: number; frequencyCap: number; cooldownHours: number;
@@ -47,6 +48,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [settings, setSettings] = useState<Settings>({ enabled: false, floatingEnabled: false });
+  const [analytics, setAnalytics] = useState<AnalyticsRow[]>([]);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [merchantForm, setMerchantForm] = useState({ businessName: '', ownerUserId: '', websiteUrl: '', contactEmail: '' });
   const [stepUp, setStepUp] = useState('');
@@ -60,20 +62,23 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const [campaignResponse, merchantResponse, settingsResponse] = await Promise.all([
+      const [campaignResponse, merchantResponse, settingsResponse, analyticsResponse] = await Promise.all([
         fetch('/api/experiences/campaigns', { cache: 'no-store' }),
         fetch('/api/experiences/merchants', { cache: 'no-store' }),
         fetch('/api/experiences/settings', { cache: 'no-store' }),
+        fetch('/api/experiences/analytics', { cache: 'no-store' }),
       ]);
-      const [campaignData, merchantData, settingsData] = await Promise.all([
-        campaignResponse.json(), merchantResponse.json(), settingsResponse.json(),
+      const [campaignData, merchantData, settingsData, analyticsData] = await Promise.all([
+        campaignResponse.json(), merchantResponse.json(), settingsResponse.json(), analyticsResponse.json(),
       ]);
       if (!campaignResponse.ok) throw new Error(campaignData?.message || 'Could not load campaigns.');
       if (!merchantResponse.ok) throw new Error(merchantData?.message || 'Could not load merchants.');
       if (!settingsResponse.ok) throw new Error(settingsData?.message || 'Could not load experience settings.');
+      if (!analyticsResponse.ok) throw new Error(analyticsData?.message || 'Could not load campaign analytics.');
       setCampaigns(Array.isArray(campaignData) ? campaignData : []);
       setMerchants(Array.isArray(merchantData) ? merchantData : []);
       setSettings({ enabled: !!settingsData.enabled, floatingEnabled: !!settingsData.floatingEnabled });
+      setAnalytics(Array.isArray(analyticsData) ? analyticsData : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Experiences Studio could not load.');
     } finally { setLoading(false); }
@@ -82,6 +87,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   useEffect(() => { void load(); }, [load]);
   const pendingCount = useMemo(() => campaigns.filter((item) => item.status === 'PENDING_REVIEW').length, [campaigns]);
   const publishedCount = useMemo(() => campaigns.filter((item) => item.status === 'PUBLISHED').length, [campaigns]);
+  const metric = (type: string) => analytics.filter((row) => row.type === type).reduce((total, row) => total + row._count._all, 0);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -282,7 +288,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             <div className="mb-4 flex items-center gap-2"><Store className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Merchant onboarding</h2><p className="text-xs text-slate-500">External businesses require manual approval before submitting campaigns.</p></div></div>
             <form onSubmit={createMerchant} className="space-y-3">
               <input required maxLength={120} className={inputClass} placeholder="Business name" value={merchantForm.businessName} onChange={(e) => setMerchantForm((v) => ({ ...v, businessName: e.target.value }))}/>
-              <input className={inputClass} placeholder="Existing customer user UUID (optional)" value={merchantForm.ownerUserId} onChange={(e) => setMerchantForm((v) => ({ ...v, ownerUserId: e.target.value }))}/>
+              <input required className={inputClass} placeholder="Existing customer user UUID (required)" value={merchantForm.ownerUserId} onChange={(e) => setMerchantForm((v) => ({ ...v, ownerUserId: e.target.value }))}/>
               <input type="url" className={inputClass} placeholder="Business website (HTTPS)" value={merchantForm.websiteUrl} onChange={(e) => setMerchantForm((v) => ({ ...v, websiteUrl: e.target.value }))}/>
               <input type="email" className={inputClass} placeholder="Business contact email" value={merchantForm.contactEmail} onChange={(e) => setMerchantForm((v) => ({ ...v, contactEmail: e.target.value }))}/>
               <button className="w-full rounded-xl border border-cyan-600 px-4 py-2.5 text-sm font-semibold text-cyan-700 hover:bg-cyan-50 dark:text-cyan-300 dark:hover:bg-cyan-950/30">Create merchant review record</button>
@@ -301,6 +307,13 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             {item.status === 'PUBLISHED' && <button onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}
           </div></div>
         </article>)}</div>}
+      </section>
+
+      <section className={cardClass}>
+        <div className="mb-4 flex items-center gap-2"><Activity className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Campaign performance</h2><p className="text-xs text-slate-500">Recorded campaign events. Clicks are not counted as completed purchases.</p></div></div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[['Impressions', metric('IMPRESSION')], ['Clicks', metric('CLICK')], ['Dismissals', metric('DISMISS')], ['Video starts', metric('VIDEO_START')]].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><div className="text-xs text-slate-500">{label}</div><div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{Number(value).toLocaleString()}</div></div>)}
+        </div>
       </section>
 
       <section className={cardClass}>

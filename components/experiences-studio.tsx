@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck,
+  Activity, CheckCircle2, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck,
   Sparkles, Store, X,
 } from 'lucide-react';
 
 type Campaign = {
-  id: string; title: string; summary?: string | null; channel: string;
-  status: string; style: string; presentation: string; startsAt?: string | null;
+  id: string; title: string; summary?: string | null; body?: string | null; kind?: string; channel: string;
+  status: string; style: string; presentation: string; targetPlatform?: string; priority?: number;
+  frequencyCap?: number; cooldownHours?: number; startsAt?: string | null;
   endsAt?: string | null; actionUrl?: string | null; placements: { pageKey: string; slotKey: string }[];
   assets?: { kind: string; url: string; mimeType: string }[];
   approvals?: { decision: string; notes?: string | null; reviewedAt: string }[];
@@ -50,6 +51,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const [settings, setSettings] = useState<Settings>({ enabled: false, floatingEnabled: false });
   const [analytics, setAnalytics] = useState<AnalyticsRow[]>([]);
   const [form, setForm] = useState<FormState>(EMPTY);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [merchantForm, setMerchantForm] = useState({ businessName: '', ownerUserId: '', websiteUrl: '', contactEmail: '' });
   const [stepUp, setStepUp] = useState('');
   const [password, setPassword] = useState('');
@@ -89,6 +91,37 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const publishedCount = useMemo(() => campaigns.filter((item) => item.status === 'PUBLISHED').length, [campaigns]);
   const metric = (type: string) => analytics.filter((row) => row.type === type).reduce((total, row) => total + row._count._all, 0);
 
+  function beginEdit(item: Campaign) {
+    setEditingId(item.id);
+    setForm({
+      ...EMPTY,
+      title: item.title,
+      summary: item.summary || '',
+      body: item.body || '',
+      kind: item.kind || 'PROMOTION',
+      style: item.style || 'BALANCED',
+      presentation: item.presentation || 'INLINE',
+      targetPlatform: item.targetPlatform || 'all',
+      priority: item.priority ?? 0,
+      frequencyCap: item.frequencyCap ?? 1,
+      cooldownHours: item.cooldownHours ?? 24,
+      startsAt: item.startsAt ? new Date(item.startsAt).toISOString().slice(0, 16) : '',
+      endsAt: item.endsAt ? new Date(item.endsAt).toISOString().slice(0, 16) : '',
+      actionLabel: item.actionLabel || '',
+      actionUrl: item.actionUrl || '',
+      placements: item.placements.map((placement) => `${placement.pageKey}:${placement.slotKey}`),
+      assetUrl: item.assets?.[0]?.url || '',
+      assetKind: item.assets?.[0]?.kind === 'video' ? 'video' : 'image',
+      assetMime: item.assets?.[0]?.mimeType || 'image/webp',
+    });
+    setNotice('');
+  }
+
+  function resetEditor() {
+    setEditingId(null);
+    setForm(EMPTY);
+  }
+
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
@@ -121,11 +154,11 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       assets: form.assetUrl ? [{ kind: form.assetKind, url: form.assetUrl, mimeType: form.assetMime, sortOrder: 0 }] : [],
     };
     try {
-      const response = await fetch('/api/experiences/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const response = await fetch(editingId ? `/api/experiences/campaigns/${encodeURIComponent(editingId)}` : '/api/experiences/campaigns', { method: editingId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || 'Could not create campaign.');
-      setNotice('Campaign draft created. Review the mobile preview and publish only when ready.');
-      setForm(EMPTY); await load();
+      setNotice(editingId ? 'Campaign draft updated.' : 'Campaign draft created. Review the mobile preview and publish only when ready.');
+      setEditingId(null); setForm(EMPTY); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create campaign.'); }
     finally { setSaving(false); }
   }
@@ -231,7 +264,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]">
         <section className={cardClass}>
-          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Create a campaign</h2><p className="mt-1 text-xs text-slate-500">New campaigns are drafts and never publish automatically.</p></div><span className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300"><Plus size={19}/></span></div>
+          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">{editingId ? 'Edit campaign draft' : 'Create a campaign'}</h2><p className="mt-1 text-xs text-slate-500">{editingId ? 'Changes are saved to the draft; publishing still requires step-up authorization.' : 'New campaigns are drafts and never publish automatically.'}</p></div><button type="button" onClick={resetEditor} className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300" aria-label="Reset campaign editor">{editingId ? <X size={19}/> : <Plus size={19}/>}</button></div>
           <form onSubmit={submitCampaign} className="space-y-4">
             <div><label className={labelClass}>Campaign headline</label><input required maxLength={100} className={inputClass} value={form.title} onChange={(e) => update('title', e.target.value)} placeholder="Discover something exceptional"/></div>
             <div><label className={labelClass}>Short description</label><input maxLength={240} className={inputClass} value={form.summary} onChange={(e) => update('summary', e.target.value)} placeholder="A concise customer-facing message"/></div>
@@ -263,7 +296,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
               <input type="url" className={inputClass} value={form.assetUrl} onChange={(e) => update('assetUrl', e.target.value)} placeholder="HTTPS image or video URL (approved storage integration follows)"/>
               {form.assetUrl && <div className="mt-3 grid grid-cols-2 gap-3"><select className={inputClass} value={form.assetKind} onChange={(e) => { update('assetKind', e.target.value); update('assetMime', e.target.value === 'video' ? 'video/mp4' : 'image/webp'); }}><option value="image">Image</option><option value="video">Video</option></select><select className={inputClass} value={form.assetMime} onChange={(e) => update('assetMime', e.target.value)}>{(form.assetKind === 'video' ? ['video/mp4','video/webm'] : ['image/webp','image/jpeg','image/png','image/avif']).map((mime) => <option key={mime}>{mime}</option>)}</select></div>}
             </div>
-            <button disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#06194A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0B2865] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin"/> : <Plus size={16}/>}Create campaign draft</button>
+            <button disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#06194A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0B2865] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin"/> : editingId ? <CheckCircle2 size={16}/> : <Plus size={16}/>} {editingId ? 'Save draft changes' : 'Create campaign draft'}</button>
           </form>
         </section>
 
@@ -303,6 +336,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
         {loading ? <div className="py-10 text-center text-sm text-slate-500">Loading campaign records…</div> : campaigns.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-slate-700">No campaigns created yet.</div> : <div className="space-y-3">{campaigns.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
           <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusClass(item.status)}`}>{item.status.replaceAll('_',' ')}</span></div><p className="mt-1 text-xs text-slate-500">{item.channel.replaceAll('_',' ')} · {item.style} · {item.presentation}</p><p className="mt-2 text-xs text-slate-500">{item.placements.map((p) => `${p.pageKey} / ${p.slotKey}`).join(' · ')}</p></div>
           <div className="flex flex-wrap gap-2">
+            {item.channel === 'ZANNYPAY' && ['DRAFT','PAUSED'].includes(item.status) && <button onClick={() => beginEdit(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Edit</button>}
             {item.status === 'PENDING_REVIEW' && <><button onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
             {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
             {item.status === 'PUBLISHED' && <button onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}

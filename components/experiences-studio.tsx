@@ -222,7 +222,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       const response = await fetch(editingId ? `/api/experiences/campaigns/${encodeURIComponent(editingId)}` : '/api/experiences/campaigns', { method: editingId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || 'Could not create campaign.');
-      setNotice(editingId ? 'Campaign draft updated.' : 'Campaign draft created. Review the mobile preview and publish only when ready.');
+      setNotice(editingId ? (form.channel === 'APPROVED_BUSINESS' ? 'Merchant campaign updated and returned to mandatory review.' : 'Campaign draft updated.') : form.channel === 'APPROVED_BUSINESS' ? 'External business campaign created in the mandatory review queue.' : 'Campaign draft created. Review the mobile preview and publish only when ready.');
       setEditingId(null); setForm(EMPTY); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create campaign.'); }
     finally { setSaving(false); }

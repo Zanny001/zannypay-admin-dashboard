@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main, security/next15-announcement-rebased, feat/experiences-studio-admin]
+    branches: [main, security/next15-announcement-rebased, feat/experiences-studio-admin, feat/experiences-admin-review]
   pull_request:
 
 permissions:

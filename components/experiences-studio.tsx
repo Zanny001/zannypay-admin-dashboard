@@ -141,7 +141,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
     if (!file) return;
     setError(''); setNotice(''); setUploadingMedia(true);
     try {
-      const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'video/mp4', 'video/webm'];
+      const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'];
       if (!allowed.includes(file.type)) throw new Error('Choose a JPEG, PNG, WebP, AVIF, MP4 or WebM file.');
       if (file.size < 1 || file.size > 50 * 1024 * 1024) throw new Error('Campaign media must be 50 MB or smaller.');
       const authResponse = await fetch('/api/experiences/media', {
@@ -353,11 +353,11 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             </div>
             <div className="rounded-xl border border-dashed border-slate-300 p-4 dark:border-slate-700">
               <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><ImagePlus size={16}/> Campaign media</div>
-              <label className="block text-xs font-medium text-slate-500">Upload an image or video (S3 up to 50 MB; local storage up to 4 MB)<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm" disabled={uploadingMedia} onChange={handleMediaFile} className="mt-2 block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-50 file:px-3 file:py-2 file:font-semibold file:text-cyan-800 disabled:opacity-50"/></label>
+              <label className="block text-xs font-medium text-slate-500">Upload an image or video (S3 up to 50 MB; local storage up to 4 MB)<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4" disabled={uploadingMedia} onChange={handleMediaFile} className="mt-2 block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-50 file:px-3 file:py-2 file:font-semibold file:text-cyan-800 disabled:opacity-50"/></label>
               <div className="mt-3 text-xs text-slate-500">Or use an existing HTTPS media URL:</div>
               <input type="url" className={inputClass} value={form.assetUrl} onChange={(e) => update('assetUrl', e.target.value)} placeholder="HTTPS image or video URL (approved storage integration follows)"/>
               {uploadingMedia && <p className="mt-2 text-xs font-medium text-cyan-700">Uploading media securely…</p>}
-              {form.assetUrl && <div className="mt-3 grid grid-cols-2 gap-3"><select className={inputClass} value={form.assetKind} onChange={(e) => { update('assetKind', e.target.value); update('assetMime', e.target.value === 'video' ? 'video/mp4' : 'image/webp'); }}><option value="image">Image</option><option value="video">Video</option></select><select className={inputClass} value={form.assetMime} onChange={(e) => update('assetMime', e.target.value)}>{(form.assetKind === 'video' ? ['video/mp4','video/webm'] : ['image/webp','image/jpeg','image/png','image/avif']).map((mime) => <option key={mime}>{mime}</option>)}</select></div>}
+              {form.assetUrl && <div className="mt-3 grid grid-cols-2 gap-3"><select className={inputClass} value={form.assetKind} onChange={(e) => { update('assetKind', e.target.value); update('assetMime', e.target.value === 'video' ? 'video/mp4' : 'image/webp'); }}><option value="image">Image</option><option value="video">Video</option></select><select className={inputClass} value={form.assetMime} onChange={(e) => update('assetMime', e.target.value)}>{(form.assetKind === 'video' ? ['video/mp4'] : ['image/webp','image/jpeg','image/png']).map((mime) => <option key={mime}>{mime}</option>)}</select></div>}
             </div>
             <button disabled={saving || uploadingMedia} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#06194A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0B2865] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin"/> : editingId ? <CheckCircle2 size={16}/> : <Plus size={16}/>} {editingId ? 'Save draft changes' : 'Create campaign draft'}</button>
           </form>

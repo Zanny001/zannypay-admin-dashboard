@@ -412,8 +412,8 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
 
       <section className={cardClass}>
         <div className="mb-4 flex items-center gap-2"><Activity className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Campaign performance</h2><p className="text-xs text-slate-500">Recorded campaign events. Clicks are not counted as completed purchases.</p></div></div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[['Impressions', metric('IMPRESSION')], ['Clicks', metric('CLICK')], ['Dismissals', metric('DISMISS')], ['Video starts', metric('VIDEO_START')]].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><div className="text-xs text-slate-500">{label}</div><div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{Number(value).toLocaleString()}</div></div>)}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[['Impressions', metric('IMPRESSION')], ['Clicks', metric('CLICK')], ['Dismissals', metric('DISMISS')], ['Video starts', metric('VIDEO_START')], ['Video completions', metric('VIDEO_COMPLETE')], ['Enquiries', metric('ENQUIRY')]].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><div className="text-xs text-slate-500">{label}</div><div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{Number(value).toLocaleString()}</div></div>)}
         </div>
       </section>
 

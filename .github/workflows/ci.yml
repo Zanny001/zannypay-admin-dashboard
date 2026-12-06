@@ -1,8 +1,9 @@
 name: CI
+# Re-run admin lint, typecheck and build with listing management and review actions; no hosting deployment.
 
 on:
   push:
-    branches: [main, security/next15-announcement-rebased]
+    branches: [main, security/next15-announcement-rebased, feat/experiences-studio-admin]
   pull_request:
 
 permissions:

@@ -1,5 +1,5 @@
 name: CI
-# Validate the completed Experiences Studio, merchant review and media upload UI on push; no hosting deployment is configured here.
+# Final validation of Experiences Studio publishing, merchant approvals, analytics and media uploads; no hosting deployment.
 
 on:
   push:

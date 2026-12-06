@@ -1,5 +1,5 @@
 name: CI
-# Final CI pass for multi-channel publishing, merchant review, analytics and protected media uploads; no hosting deployment.
+# Validate campaign studio, merchant approvals, product listings, analytics and protected media uploads; no hosting deployment.
 
 on:
   push:

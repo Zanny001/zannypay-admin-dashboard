@@ -17,13 +17,13 @@ type Merchant = { id: string; businessName: string; status: string; ownerUserId?
 type Settings = { enabled: boolean; floatingEnabled: boolean };
 type AnalyticsRow = { campaignId: string; type: string; _count: { _all: number } };
 type FormState = {
-  title: string; summary: string; body: string; style: string; presentation: string;
+  title: string; summary: string; body: string; kind: string; style: string; presentation: string;
   targetPlatform: string; priority: number; frequencyCap: number; cooldownHours: number;
   startsAt: string; endsAt: string; actionLabel: string; actionUrl: string;
   placements: string[]; assetUrl: string; assetKind: string; assetMime: string;
 };
 const EMPTY: FormState = {
-  title: '', summary: '', body: '', style: 'BALANCED', presentation: 'INLINE',
+  title: '', summary: '', body: '', kind: 'PROMOTION', style: 'BALANCED', presentation: 'INLINE',
   targetPlatform: 'all', priority: 0, frequencyCap: 1, cooldownHours: 24,
   startsAt: '', endsAt: '', actionLabel: '', actionUrl: '',
   placements: ['HOME:HOME_INLINE'], assetUrl: '', assetKind: 'image', assetMime: 'image/webp',
@@ -109,7 +109,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
     }
     const payload = {
       title: form.title.trim(), summary: form.summary || undefined, body: form.body || undefined,
-      style: form.style, presentation: form.presentation, targetPlatform: form.targetPlatform,
+      kind: form.kind, style: form.style, presentation: form.presentation, targetPlatform: form.targetPlatform,
       priority: Number(form.priority), frequencyCap: Number(form.frequencyCap), cooldownHours: Number(form.cooldownHours),
       startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : undefined,
       endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : undefined,
@@ -236,6 +236,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             <div><label className={labelClass}>Campaign headline</label><input required maxLength={100} className={inputClass} value={form.title} onChange={(e) => update('title', e.target.value)} placeholder="Discover something exceptional"/></div>
             <div><label className={labelClass}>Short description</label><input maxLength={240} className={inputClass} value={form.summary} onChange={(e) => update('summary', e.target.value)} placeholder="A concise customer-facing message"/></div>
             <div><label className={labelClass}>Campaign details</label><textarea rows={3} maxLength={4000} className={inputClass} value={form.body} onChange={(e) => update('body', e.target.value)} placeholder="Tell customers what this is and why it matters."/></div>
+            <div><label className={labelClass}>Content category</label><select className={inputClass} value={form.kind} onChange={(e) => update('kind', e.target.value)}>{[['ADVERT','Advertisement'],['SALE','Sale'],['PROMOTION','Promotion'],['INFORMATION','Information'],['ANNOUNCEMENT','Announcement'],['EVENT','Event'],['PRODUCT','Product'],['SERVICE','Service'],['VIDEO','Video campaign'],['TRADE','Trade'],['UPDATE','Update']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><label className={labelClass}>Visual experience</label><select className={inputClass} value={form.style} onChange={(e) => update('style', e.target.value)}><option value="CINEMATIC">Cinematic</option><option value="BALANCED">Balanced</option><option value="MINIMAL">Minimal</option></select></div>
               <div><label className={labelClass}>Presentation</label><select className={inputClass} value={form.presentation} onChange={(e) => { update('presentation', e.target.value); update('placements', e.target.value === 'FLOATING' ? ['HOME:HOME_FLOATING'] : ['HOME:HOME_INLINE']); }}><option value="INLINE">Inline</option><option value="BANNER">Banner</option><option value="CAROUSEL">Carousel</option><option value="FLOATING">Floating panel</option><option value="BOTTOM_SHEET">Bottom sheet</option><option value="IMMERSIVE">Immersive</option></select></div>

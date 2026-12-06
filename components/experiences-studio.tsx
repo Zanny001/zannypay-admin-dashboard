@@ -275,7 +275,9 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   }
 
   async function submitListing(event: React.FormEvent) {
-    event.preventDefault(); setSaving(true); setError(''); setNotice('');
+    event.preventDefault();
+    if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code.' : 'Enter your admin password.'); return; }
+    setSaving(true); setError(''); setNotice('');
     try {
       const response = await fetch('/api/experiences/listings', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

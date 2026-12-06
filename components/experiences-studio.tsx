@@ -153,7 +153,8 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       const upload = await authResponse.json();
       if (!authResponse.ok) throw new Error(upload?.message || 'Media upload could not be authorized.');
 
-      let publicUrl = upload.publicUrl as string;
+      let publicUrl = typeof upload.publicUrl === 'string' ? upload.publicUrl : '';
+      if (!publicUrl) throw new Error('Storage did not return a public media URL.');
       if (upload.method === 'PUT') {
         const putResponse = await fetch(upload.uploadUrl, {
           method: 'PUT',

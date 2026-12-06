@@ -35,6 +35,9 @@ jobs:
       - name: Lint
         run: yarn lint
 
+      - name: Generate Next.js route types
+        run: yarn next typegen --webpack
+
       - name: Typecheck
         run: yarn typecheck
 

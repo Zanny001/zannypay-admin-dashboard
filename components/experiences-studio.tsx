@@ -229,7 +229,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   }
   function hasStepUp() { return twoFactorEnabled ? !!stepUp.trim() : !!password; }
 
-  async function campaignAction(id: string, action: 'publish' | 'pause' | 'review', decision?: string) {
+  async function campaignAction(id: string, action: 'publish' | 'pause' | 'review' | 'archive', decision?: string) {
     if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code before this action.' : 'Enter your admin password before this action.'); return; }
     setError(''); setNotice('');
     try {
@@ -405,6 +405,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             {item.status === 'PENDING_REVIEW' && <><button onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void campaignAction(item.id, 'review', 'CHANGES_REQUESTED')} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-900 dark:text-amber-300">Request changes</button><button onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
             {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
             {item.status === 'PUBLISHED' && <button onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}
+            {!['PUBLISHED','SCHEDULED','ARCHIVED'].includes(item.status) && <button onClick={() => void campaignAction(item.id, 'archive')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Archive</button>}
           </div></div>
         </article>)}</div>}
       </section>

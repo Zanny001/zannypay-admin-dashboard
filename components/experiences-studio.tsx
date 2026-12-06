@@ -17,6 +17,12 @@ type Campaign = {
 type Merchant = { id: string; businessName: string; status: string; ownerUserId?: string | null };
 type Settings = { enabled: boolean; floatingEnabled: boolean };
 type AnalyticsRow = { campaignId: string; type: string; _count: { _all: number } };
+type Listing = {
+  id: string; merchantProfileId: string; kind: 'PRODUCT' | 'SERVICE'; status: string;
+  title: string; description?: string | null; category: string; price?: number | string | null;
+  currency: string; imageUrl?: string | null; actionLabel?: string | null; actionUrl?: string | null;
+  merchantProfile?: Merchant;
+};
 type FormState = {
   title: string; summary: string; body: string; kind: string; channel: string; merchantProfileId: string; style: string; presentation: string;
   targetPlatform: string; priority: number; frequencyCap: number; cooldownHours: number;
@@ -266,6 +272,65 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       setSettings({ enabled: !!data.enabled, floatingEnabled: !!data.floatingEnabled });
       setNotice('Experience safety settings updated.'); setStepUp(''); setPassword('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Settings update failed.'); }
+  }
+
+  async function submitListing(event: React.FormEvent) {
+    event.preventDefault(); setSaving(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/experiences/listings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...stepUpPayload(),
+          merchantProfileId: listingForm.merchantProfileId,
+          kind: listingForm.kind,
+          title: listingForm.title,
+          description: listingForm.description || undefined,
+          category: listingForm.category,
+          price: listingForm.price === '' ? undefined : Number(listingForm.price),
+          currency: 'NGN',
+          imageUrl: listingForm.imageUrl || undefined,
+          actionLabel: listingForm.actionLabel || undefined,
+          actionUrl: listingForm.actionUrl || undefined,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.message || 'Could not create merchant listing.');
+      setNotice('Merchant listing created and sent to the mandatory review queue.');
+      setListingForm({ merchantProfileId: '', kind: 'PRODUCT', title: '', description: '', category: '', price: '', imageUrl: '', actionLabel: 'View details', actionUrl: '' });
+      setStepUp(''); setPassword(''); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Merchant listing could not be created.'); }
+    finally { setSaving(false); }
+  }
+
+  async function reviewListing(id: string, decision: 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED') {
+    if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code.' : 'Enter your admin password.'); return; }
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`/api/experiences/listings/${encodeURIComponent(id)}/review`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...stepUpPayload(), decision, notes: reviewNotes || undefined }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.message || 'Could not review listing.');
+      setNotice(`Merchant listing review recorded: ${decision}.`);
+      setStepUp(''); setPassword(''); setReviewNotes(''); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Listing review failed.'); }
+    finally { setSaving(false); }
+  }
+
+  async function archiveListing(id: string) {
+    if (!hasStepUp()) { setError(twoFactorEnabled ? 'Enter your current authenticator code.' : 'Enter your admin password.'); return; }
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`/api/experiences/listings/${encodeURIComponent(id)}/archive`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(stepUpPayload()),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.message || 'Could not archive listing.');
+      setNotice('Merchant listing archived.'); setStepUp(''); setPassword(''); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Listing archive failed.'); }
+    finally { setSaving(false); }
   }
 
   async function createMerchant(event: React.FormEvent) {

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 
 type Campaign = {
-  id: string; title: string; summary?: string | null; body?: string | null; kind?: string; channel: string;
+  id: string; title: string; summary?: string | null; body?: string | null; kind?: string; channel: string; merchantProfileId?: string | null; createdByAdminId?: string | null;
   status: string; style: string; presentation: string; targetPlatform?: string; priority?: number;
   frequencyCap?: number; cooldownHours?: number; startsAt?: string | null;
   endsAt?: string | null; actionLabel?: string | null; actionUrl?: string | null; placements: { pageKey: string; slotKey: string }[];
@@ -18,13 +18,13 @@ type Merchant = { id: string; businessName: string; status: string; ownerUserId?
 type Settings = { enabled: boolean; floatingEnabled: boolean };
 type AnalyticsRow = { campaignId: string; type: string; _count: { _all: number } };
 type FormState = {
-  title: string; summary: string; body: string; kind: string; style: string; presentation: string;
+  title: string; summary: string; body: string; kind: string; channel: string; merchantProfileId: string; style: string; presentation: string;
   targetPlatform: string; priority: number; frequencyCap: number; cooldownHours: number;
   startsAt: string; endsAt: string; actionLabel: string; actionUrl: string;
   placements: string[]; assetUrl: string; assetKind: string; assetMime: string;
 };
 const EMPTY: FormState = {
-  title: '', summary: '', body: '', kind: 'PROMOTION', style: 'BALANCED', presentation: 'INLINE',
+  title: '', summary: '', body: '', kind: 'PROMOTION', channel: 'ZANNYPAY', merchantProfileId: '', style: 'BALANCED', presentation: 'INLINE',
   targetPlatform: 'all', priority: 0, frequencyCap: 1, cooldownHours: 24,
   startsAt: '', endsAt: '', actionLabel: '', actionUrl: '',
   placements: ['HOME:HOME_INLINE'], assetUrl: '', assetKind: 'image', assetMime: 'image/webp',
@@ -102,6 +102,8 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       summary: item.summary || '',
       body: item.body || '',
       kind: item.kind || 'PROMOTION',
+      channel: item.channel || 'ZANNYPAY',
+      merchantProfileId: item.merchantProfileId || '',
       style: item.style || 'BALANCED',
       presentation: item.presentation || 'INLINE',
       targetPlatform: item.targetPlatform || 'all',
@@ -198,13 +200,14 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
 
   async function submitCampaign(event: React.FormEvent) {
     event.preventDefault(); setSaving(true); setError(''); setNotice('');
+    if (form.channel === 'APPROVED_BUSINESS' && !form.merchantProfileId) { setError('Select an approved merchant before creating this campaign.'); setSaving(false); return; }
     if (!form.placements.length) { setError('Select at least one page placement.'); setSaving(false); return; }
     if (form.presentation === 'FLOATING' && form.placements.some((item) => !item.endsWith('_FLOATING'))) {
       setError('Floating campaigns can only use floating placements.'); setSaving(false); return;
     }
     const payload = {
       title: form.title.trim(), summary: form.summary || undefined, body: form.body || undefined,
-      kind: form.kind, style: form.style, presentation: form.presentation, targetPlatform: form.targetPlatform,
+      kind: form.kind, channel: form.channel, merchantProfileId: form.channel === 'APPROVED_BUSINESS' ? form.merchantProfileId : undefined, style: form.style, presentation: form.presentation, targetPlatform: form.targetPlatform,
       priority: Number(form.priority), frequencyCap: Number(form.frequencyCap), cooldownHours: Number(form.cooldownHours),
       startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : undefined,
       endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : undefined,
@@ -331,6 +334,8 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             <div><label className={labelClass}>Campaign headline</label><input required maxLength={100} className={inputClass} value={form.title} onChange={(e) => update('title', e.target.value)} placeholder="Discover something exceptional"/></div>
             <div><label className={labelClass}>Short description</label><input maxLength={240} className={inputClass} value={form.summary} onChange={(e) => update('summary', e.target.value)} placeholder="A concise customer-facing message"/></div>
             <div><label className={labelClass}>Campaign details</label><textarea rows={3} maxLength={4000} className={inputClass} value={form.body} onChange={(e) => update('body', e.target.value)} placeholder="Tell customers what this is and why it matters."/></div>
+            <div><label className={labelClass}>Publishing channel</label><select className={inputClass} value={form.channel} onChange={(e) => update('channel', e.target.value)}><option value="ZANNYPAY">Official ZannyPay content</option><option value="APPROVED_BUSINESS">Approved external business</option></select></div>
+            {form.channel === 'APPROVED_BUSINESS' && <div><label className={labelClass}>Approved merchant</label><select required className={inputClass} value={form.merchantProfileId} onChange={(e) => update('merchantProfileId', e.target.value)}><option value="">Select approved merchant</option>{merchants.filter((merchant) => merchant.status === 'APPROVED').map((merchant) => <option key={merchant.id} value={merchant.id}>{merchant.businessName}</option>)}</select></div>}
             <div><label className={labelClass}>Content category</label><select className={inputClass} value={form.kind} onChange={(e) => update('kind', e.target.value)}>{[['ADVERT','Advertisement'],['SALE','Sale'],['PROMOTION','Promotion'],['INFORMATION','Information'],['ANNOUNCEMENT','Announcement'],['EVENT','Event'],['PRODUCT','Product'],['SERVICE','Service'],['VIDEO','Video campaign'],['TRADE','Trade'],['UPDATE','Update']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><label className={labelClass}>Visual experience</label><select className={inputClass} value={form.style} onChange={(e) => update('style', e.target.value)}><option value="CINEMATIC">Cinematic</option><option value="BALANCED">Balanced</option><option value="MINIMAL">Minimal</option></select></div>
@@ -402,7 +407,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
         {loading ? <div className="py-10 text-center text-sm text-slate-500">Loading campaign records…</div> : campaigns.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-slate-700">No campaigns created yet.</div> : <div className="space-y-3">{campaigns.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
           <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusClass(item.status)}`}>{item.status.replaceAll('_',' ')}</span></div><p className="mt-1 text-xs text-slate-500">{item.channel.replaceAll('_',' ')} · {item.style} · {item.presentation}</p><p className="mt-2 text-xs text-slate-500">{item.placements.map((p) => `${p.pageKey} / ${p.slotKey}`).join(' · ')}</p></div>
           <div className="flex flex-wrap gap-2">
-            {item.channel === 'ZANNYPAY' && ['DRAFT','PAUSED'].includes(item.status) && <button onClick={() => beginEdit(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Edit</button>}
+            {(item.channel === 'ZANNYPAY' || (item.channel === 'APPROVED_BUSINESS' && !!item.createdByAdminId)) && ['DRAFT','PAUSED'].includes(item.status) && <button onClick={() => beginEdit(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Edit</button>}
             {item.status === 'PENDING_REVIEW' && <><button onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => void campaignAction(item.id, 'review', 'CHANGES_REQUESTED')} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-900 dark:text-amber-300">Request changes</button><button onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
             {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
             {item.status === 'PUBLISHED' && <button onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}

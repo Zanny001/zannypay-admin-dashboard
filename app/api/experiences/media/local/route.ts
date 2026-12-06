@@ -7,7 +7,7 @@ export async function POST(request: Request) {
     if (typeof payload?.key !== 'string' || typeof payload?.dataUri !== 'string') {
       return NextResponse.json({ message: 'A storage key and media data are required.' }, { status: 400 });
     }
-    return NextResponse.json(await backendFetch(`/storage/local-upload/${encodeURIComponent(payload.key)}`, {
+    return NextResponse.json(await backendFetch(`/storage/admin-campaign-local-upload/${encodeURIComponent(payload.key)}`, {
       method: 'POST',
       body: JSON.stringify({ dataUri: payload.dataUri }),
     }));

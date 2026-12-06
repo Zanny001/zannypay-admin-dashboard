@@ -17,6 +17,7 @@ import {
   Scale,
   Activity,
   Megaphone,
+  Sparkles,
 } from 'lucide-react';
 import type { AdminRole } from '@/lib/types';
 import { useDashboardCounts } from '@/lib/use-dashboard-counts';
@@ -42,6 +43,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/diagnostics', label: 'System Diagnostics', icon: Activity, roles: ['SUPER_ADMIN', 'FINANCE_OFFICER'] },
   { href: '/fraud', label: 'Fraud & Risk', icon: ShieldAlert, roles: ['SUPER_ADMIN', 'COMPLIANCE_OFFICER', 'FINANCE_OFFICER'], badgeKey: 'flaggedTransactions' },
   { href: '/announcements', label: 'Announcements', icon: Megaphone, roles: ['SUPER_ADMIN'] },
+  { href: '/experiences', label: 'Experiences Studio', icon: Sparkles, roles: ['SUPER_ADMIN'] },
   { href: '/admins', label: 'Admins', icon: UserCog, roles: ['SUPER_ADMIN'] },
   { href: '/audit-logs', label: 'Audit Log', icon: ScrollText, roles: ['SUPER_ADMIN'] },
   { href: '/security', label: 'Security', icon: KeyRound },

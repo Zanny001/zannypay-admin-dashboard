@@ -8,6 +8,7 @@ import { Badge, Button, Card, ErrorBanner } from '@/components/ui';
 type Integration = { configured: boolean; status: 'configured' | 'missing_credentials' | 'not_integrated'; note: string };
 type Diagnostics = { generatedAt: string; disclaimer: string; integrations: Record<string, Integration> };
 type HealthStatus = { status: 'ok' | 'error'; database: 'connected' | 'unreachable'; timestamp: string };
+type BankNetworkStatus = { status: 'operational' | 'degraded' | 'unavailable'; latencyMs: number | null; checkedAt: string; message: string };
 type ClientFault = {
   id: string;
   properties: Record<string, string>;
@@ -20,6 +21,8 @@ export default function DiagnosticsPage() {
   const [data, setData] = useState<Diagnostics | null>(null);
   const [faults, setFaults] = useState<ClientFault[]>([]);
   const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [bankNetwork, setBankNetwork] = useState<BankNetworkStatus | null>(null);
+  const [bankNetworkError, setBankNetworkError] = useState<string | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [faultError, setFaultError] = useState<string | null>(null);
@@ -30,10 +33,12 @@ export default function DiagnosticsPage() {
     setError(null);
     setFaultError(null);
     setHealthError(null);
-    const [statusResult, faultResult, healthResult] = await Promise.allSettled([
+    setBankNetworkError(null);
+    const [statusResult, faultResult, healthResult, bankNetworkResult] = await Promise.allSettled([
       apiFetch('/system/integrations/status'),
       apiFetch('/admin/analytics/events/faults?limit=50'),
       apiFetch('/health'),
+      apiFetch('/system/integrations/bank-network'),
     ]);
 
     if (statusResult.status === 'fulfilled') {
@@ -55,6 +60,14 @@ export default function DiagnosticsPage() {
     } else {
       setHealth(null);
       setHealthError('Backend or database health check could not be reached.');
+    }
+
+    if (bankNetworkResult.status === 'fulfilled') {
+      setBankNetwork(bankNetworkResult.value as BankNetworkStatus);
+    } else {
+      setBankNetwork(null);
+      const failure = bankNetworkResult.reason as ClientApiError;
+      setBankNetworkError(failure.message || 'Bank provider network probe failed.');
     }
     setLoading(false);
   }, []);
@@ -83,6 +96,17 @@ export default function DiagnosticsPage() {
           <Badge tone={health?.status === 'ok' && health.database === 'connected' ? 'green' : healthError ? 'red' : 'slate'}>
             {health?.status === 'ok' && health.database === 'connected' ? 'healthy' : healthError ? 'unreachable' : 'checking'}
           </Badge>
+        </div>
+      </Card>
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <p className="font-medium text-slate-800 dark:text-slate-100">Bank provider network · Paystack</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{bankNetwork?.message || bankNetworkError || 'Checking bank provider connectivity…'}</p>
+            {bankNetwork?.latencyMs != null && <p className="mt-1 text-xs text-slate-400">Response: {bankNetwork.latencyMs} ms · Checked {new Date(bankNetwork.checkedAt).toLocaleString()}</p>}
+            <p className="mt-1 text-xs text-slate-400">This probe checks the provider’s bank-directory API, not every bank’s core network.</p>
+          </div>
+          <Badge tone={bankNetwork?.status === 'operational' ? 'green' : bankNetwork?.status === 'degraded' ? 'amber' : 'red'}>{bankNetwork?.status || (bankNetworkError ? 'unavailable' : 'checking')}</Badge>
         </div>
       </Card>
       <div className="grid gap-3 sm:grid-cols-3">

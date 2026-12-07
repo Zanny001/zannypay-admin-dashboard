@@ -419,7 +419,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             <div><label className={labelClass}>Content category</label><select className={inputClass} value={form.kind} onChange={(e) => update('kind', e.target.value)}>{[['ADVERT','Advertisement'],['SALE','Sale'],['PROMOTION','Promotion'],['INFORMATION','Information'],['ANNOUNCEMENT','Announcement'],['EVENT','Event'],['PRODUCT','Product'],['SERVICE','Service'],['VIDEO','Video campaign'],['TRADE','Trade'],['UPDATE','Update']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><label className={labelClass}>Visual experience</label><select className={inputClass} value={form.style} onChange={(e) => update('style', e.target.value)}><option value="CINEMATIC">Cinematic</option><option value="BALANCED">Balanced</option><option value="MINIMAL">Minimal</option></select></div>
-              <div><label className={labelClass}>Presentation</label><select className={inputClass} value={form.presentation} onChange={(e) => { update('presentation', e.target.value); update('placements', e.target.value === 'FLOATING' ? ['HOME:HOME_FLOATING'] : ['HOME:HOME_INLINE']); }}><option value="INLINE">Inline</option><option value="BANNER">Banner</option><option value="CAROUSEL">Carousel</option><option value="FLOATING">Floating panel</option><option value="IMMERSIVE">Immersive</option></select></div>
+              <div><label className={labelClass}>Presentation</label><select className={inputClass} value={form.presentation} onChange={(e) => { update('presentation', e.target.value); update('placements', e.target.value === 'FLOATING' ? ['HOME:HOME_FLOATING'] : ['HOME:HOME_INLINE']); }}><option value="INLINE">Inline</option><option value="BANNER">Banner</option><option value="CAROUSEL">Carousel</option><option value="FLOATING">Floating panel</option><option value="BOTTOM_SHEET">Bottom sheet</option><option value="IMMERSIVE">Immersive</option></select></div>
             </div>
             <div><label className={labelClass}>Eligible page placements</label><div className="mt-2 grid gap-2 sm:grid-cols-2">{PLACEMENTS.filter((item) => form.presentation !== 'FLOATING' ? !item.value.endsWith('_FLOATING') : item.value.endsWith('_FLOATING')).map((item) => <label key={item.value} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700"><input type="checkbox" checked={form.placements.includes(item.value)} onChange={() => togglePlacement(item.value)} className="accent-cyan-600"/>{item.label}</label>)}</div></div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -475,6 +475,9 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
                   {form.presentation === 'CAROUSEL' ? (
                     <div className="absolute inset-y-16 right-[-82px] w-24 rounded-2xl bg-white/70 shadow-sm"/>
                   ) : null}
+                  {form.presentation === 'BOTTOM_SHEET' ? (
+                    <div className="absolute inset-0 bg-[#06194A]/20"/>
+                  ) : null}
                   <div className={`relative overflow-hidden rounded-2xl border p-4 shadow-sm transition-all ${
                     form.style === 'MINIMAL'
                       ? 'border-slate-200 bg-white text-[#06194A]'
@@ -483,7 +486,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
                         : 'border-cyan-200/30 bg-gradient-to-br from-[#06194A] to-[#075078] text-white'
                   } ${
                     form.presentation === 'FLOATING' ? 'absolute bottom-4 right-3 z-10 w-[82%] shadow-2xl' : ''
-                  } ${
+                  } ${form.presentation === 'BOTTOM_SHEET' ? 'absolute inset-x-0 bottom-0 z-10 rounded-t-3xl shadow-2xl' : ''} ${
                     form.presentation === 'BANNER' ? 'flex items-center gap-3' : ''
                   } ${
                     form.presentation === 'IMMERSIVE' ? 'flex min-h-[300px] flex-col justify-center' : ''

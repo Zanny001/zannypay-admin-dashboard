@@ -154,42 +154,60 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
     const file = event.target.files?.[0];
     if (!file) return;
     setError(''); setNotice(''); setUploadingMedia(true);
+    let uploadStage = 'validating the selected file';
     try {
       const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'];
       if (!allowed.includes(file.type)) throw new Error('Choose a JPEG, PNG, WebP or MP4 file.');
       if (file.size < 1 || file.size > 50 * 1024 * 1024) throw new Error('Campaign media must be 50 MB or smaller.');
+
+      uploadStage = 'requesting upload authorization from the ZannyPay backend';
       const authResponse = await fetch('/api/experiences/media', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contentType: file.type, contentLength: file.size }),
       });
-      const upload = await authResponse.json();
-      if (!authResponse.ok) throw new Error(upload?.message || 'Media upload could not be authorized.');
+      const upload = await authResponse.json().catch(() => null);
+      if (!authResponse.ok) {
+        throw new Error(upload?.message || `Upload authorization failed (HTTP ${authResponse.status}). Check the admin backend connection and administrator permissions.`);
+      }
 
-      let publicUrl = typeof upload.publicUrl === 'string' ? upload.publicUrl : '';
+      let publicUrl = typeof upload?.publicUrl === 'string' ? upload.publicUrl : '';
       if (!publicUrl) throw new Error('Storage did not return a public media URL.');
       if (upload.method === 'PUT') {
-        const putResponse = await fetch(upload.uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': file.type },
-          body: file,
-        });
-        if (!putResponse.ok) throw new Error('Object storage rejected the media upload. Check the bucket CORS and upload policy.');
+        if (typeof upload.uploadUrl !== 'string' || !upload.uploadUrl.startsWith('https://')) {
+          throw new Error('Storage returned an invalid secure upload URL.');
+        }
+        uploadStage = 'uploading the file directly to Cloudflare R2';
+        let putResponse: Response;
+        try {
+          putResponse = await fetch(upload.uploadUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': file.type },
+            body: file,
+          });
+        } catch {
+          throw new Error('The browser could not reach Cloudflare R2. This usually means the R2 bucket CORS policy does not allow this exact Netlify admin origin, the PUT method, and the Content-Type header. The file was not uploaded.');
+        }
+        if (!putResponse.ok) {
+          throw new Error(`Cloudflare R2 rejected the upload (HTTP ${putResponse.status}). Check the R2 bucket CORS policy and the permissions on the R2 API token.`);
+        }
       } else if (upload.method === 'LOCAL') {
+        uploadStage = 'reading the selected file for local storage';
         const dataUri = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onerror = () => reject(new Error('Could not read the selected media file.'));
           reader.onload = () => resolve(String(reader.result || ''));
           reader.readAsDataURL(file);
         });
+        uploadStage = 'sending the file to the ZannyPay backend local-storage endpoint';
         const localResponse = await fetch('/api/experiences/media/local', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ key: upload.key, dataUri }),
         });
-        const localResult = await localResponse.json();
-        if (!localResponse.ok) throw new Error(localResult?.message || 'Local media upload failed.');
-        publicUrl = localResult.url || publicUrl;
+        const localResult = await localResponse.json().catch(() => null);
+        if (!localResponse.ok) throw new Error(localResult?.message || `Local media upload failed (HTTP ${localResponse.status}).`);
+        publicUrl = localResult?.url || publicUrl;
       } else {
         throw new Error('Storage returned an unsupported upload method.');
       }
@@ -202,7 +220,10 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       }));
       setNotice('Media uploaded. The campaign draft will reference this asset when saved.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Campaign media upload failed.');
+      const message = cause instanceof Error ? cause.message : 'Campaign media upload failed.';
+      setError(cause instanceof TypeError
+        ? `Network error while ${uploadStage}. Check the dashboard connection and browser network policy, then retry.`
+        : message);
     } finally {
       setUploadingMedia(false);
       event.target.value = '';

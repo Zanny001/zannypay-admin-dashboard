@@ -1,6 +1,6 @@
 # ZannyPay Admin Dashboard
 
-Internal Next.js 14 (App Router) web app that consumes the ZannyPay admin
+Internal Next.js 16 (App Router) web app that consumes the ZannyPay admin
 API. Not customer-facing — deploy this behind your own access controls
 (VPN, SSO in front of it, or at minimum the backend's own IP allowlist).
 
@@ -37,6 +37,24 @@ npm run dev
 Open http://localhost:3001 (or whatever port `next dev` chooses) and log
 in with an admin account created via the backend's
 `POST /admin-auth/bootstrap` or `POST /admin/admins`.
+
+## Runtime and validation
+
+The repository currently pins Next.js 16.5.0 and React 19.3.1. Run the
+same checks locally before proposing a release:
+
+```bash
+yarn lint
+yarn next typegen --webpack
+yarn typecheck
+yarn test --ci
+yarn build
+```
+
+The GitHub Actions workflow runs these checks plus a high/critical npm
+advisory audit on pull requests. The dashboard is an internal financial
+operations surface; a green build alone does not establish production
+security or operational readiness.
 
 ## Netlify builds
 
@@ -75,9 +93,15 @@ item or button here is a UX nicety, not the actual security boundary.
 - No client-side state library (Redux/Zustand/React Query) — each page
   fetches its own data with a plain `useEffect`. Fine at this scale; worth
   reaching for React Query if this grows a lot more shared/cached state.
-- No automated tests. Given the sensitivity of what this touches, add at
-  minimum integration tests around the auth flow and the fraud
-  confirm/dismiss actions before relying on this in production.
+- Automated checks exist: Jest unit/component tests cover shared UI, the
+  client API helpers, request rate limiting/origin checks, and selected
+  Experiences Studio and OTP approval flows. CI also runs lint, Next.js route
+  type generation, TypeScript typechecking, dependency auditing, and a
+  production build.
+- These tests are not a substitute for end-to-end security acceptance. Before
+  production, add or run integration/browser tests for login + 2FA + logout,
+  session revocation, role-denied admin actions, and fraud confirm/dismiss
+  workflows against a non-production backend.
 - No dark mode, no i18n — internal tool, single locale assumed.
 
 ## Experiences Studio media origins

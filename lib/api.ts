@@ -4,7 +4,13 @@ import { getSessionToken } from './session';
 // never reaches the browser bundle. Point this at wherever the ZannyPay
 // Nest backend is deployed, e.g. https://api.zannypay.com or
 // http://localhost:3000 in development.
-const BACKEND_BASE_URL = process.env.ADMIN_API_BASE_URL || 'http://localhost:3000';
+// Accept either the backend origin or a legacy value ending in /api/v1.
+// API_PREFIX below owns the versioned path, so retaining it here would
+// accidentally call /api/v1/api/v1/... and make every proxied request fail.
+const BACKEND_BASE_URL = (process.env.ADMIN_API_BASE_URL || 'http://localhost:3000')
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api\/v1$/i, '');
 const API_PREFIX = '/api/v1'; // matches the Nest app's setGlobalPrefix('api') + URI versioning
 
 export class BackendError extends Error {

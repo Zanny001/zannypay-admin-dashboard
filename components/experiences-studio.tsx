@@ -184,37 +184,60 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
           throw new Error('Storage returned a non-HTTPS upload URL. The upload was stopped for security.');
         }
         uploadStage = 'uploading the file directly to object storage';
-        let putResponse: Response;
         try {
-          putResponse = await fetch(uploadTarget.toString(), {
+          const putResponse = await fetch(uploadTarget.toString(), {
             method: 'PUT',
             headers: { 'Content-Type': file.type },
             body: file,
           });
+          if (!putResponse.ok) {
+            const responseDetails = (await putResponse.text().catch(() => '')).trim().slice(0, 500);
+            throw new Error(
+              [
+                `Object storage returned HTTP ${putResponse.status} ${putResponse.statusText}.`,
+                `Upload host: ${uploadTarget.host}`,
+                responseDetails ? `Storage response: ${responseDetails}` : '',
+                'The browser reached the storage endpoint, so inspect the response and presigned request permissions. Do not share the full presigned URL.',
+              ].filter(Boolean).join('\\n'),
+            );
+          }
         } catch (cause) {
-          const failure = cause instanceof Error ? cause : new Error('Unknown browser fetch failure');
-          const origin = typeof window !== 'undefined' ? window.location.origin : 'unknown';
-          throw new Error(
-            [
-              'The browser did not receive an HTTP response from object storage; the file was not uploaded.',
-              `Failure: ${failure.name}: ${failure.message}`,
-              `Dashboard origin: ${origin}`,
-              `Upload host: ${uploadTarget.host}`,
-              'This can be caused by an R2 CORS/preflight rejection, DNS/TLS failure, browser network blocking, or an unavailable storage endpoint. The browser error alone cannot identify which one.',
-              'Check the failed OPTIONS/PUT request in the browser Network panel. Do not share the full presigned URL or its query string.',
-            ].join('\n'),
-          );
-        }
-        if (!putResponse.ok) {
-          const responseDetails = (await putResponse.text().catch(() => '')).trim().slice(0, 500);
-          throw new Error(
-            [
-              `Object storage returned HTTP ${putResponse.status} ${putResponse.statusText}.`,
-              `Upload host: ${uploadTarget.host}`,
-              responseDetails ? `Storage response: ${responseDetails}` : '',
-              'The browser reached the storage endpoint, so inspect the response code/body and the presigned request permissions. Do not share the full presigned URL.',
-            ].filter(Boolean).join('\n'),
-          );
+          const originalFailure = cause instanceof Error ? cause.message : 'Unknown browser upload failure';
+          if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) {
+            const origin = typeof window !== 'undefined' ? window.location.origin : 'unknown';
+            throw new Error(
+              [
+                'The direct object-storage upload failed; this file is too large or is a video, so the small-image fallback is not available.',
+                originalFailure,
+                `Dashboard origin: ${origin}`,
+                `Upload host: ${uploadTarget.host}`,
+                'For large media, inspect the OPTIONS/PUT request in the browser Network panel. Do not share the full presigned URL or its query string.',
+              ].join('\\n'),
+            );
+          }
+          uploadStage = 'sending the small image through the authenticated ZannyPay backend fallback';
+          const dataUri = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('Could not read the selected image for fallback upload.'));
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.readAsDataURL(file);
+          });
+          const fallbackResponse = await fetch('/api/experiences/media/fallback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dataUri }),
+          });
+          const fallbackResult = await fallbackResponse.json().catch(() => null);
+          if (!fallbackResponse.ok || typeof fallbackResult?.url !== 'string') {
+            throw new Error(
+              [
+                'Direct R2 upload failed and the protected backend fallback could not complete the upload.',
+                originalFailure,
+                fallbackResult?.message || `Fallback upload failed (HTTP ${fallbackResponse.status}).`,
+              ].join('\\n'),
+            );
+          }
+          publicUrl = fallbackResult.url;
         }
       } else if (upload.method === 'LOCAL') {
         uploadStage = 'reading the selected file for local storage';

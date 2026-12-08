@@ -34,6 +34,7 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
   const [items, setItems] = useState<Announcement[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -121,6 +122,21 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
     }
   }
 
+  async function permanentlyDeleteAnnouncement(item: Announcement) {
+    if (item.status !== 'archived') return;
+    const credential = window.prompt(twoFactorEnabled ? 'Enter your current authenticator or recovery code.' : 'Enter your admin password.');
+    if (!credential) return;
+    if (!window.confirm(`Permanently delete “${item.title}”? This cannot be undone.`)) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`/api/announcements/${encodeURIComponent(item.id)}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(twoFactorEnabled ? { stepUpCode: credential.trim() } : { stepUpPassword: credential }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.message || 'Could not permanently delete announcement.');
+      setNotice('Archived announcement permanently deleted.'); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Permanent deletion failed.'); }
+    finally { setSaving(false); }
+  }
+
   function beginAction(id: string, name: 'publish' | 'archive') {
     setPendingAction({ id, name });
     setStepUpCode('');
@@ -196,6 +212,7 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
       {(error || notice) && <div role="status" className={`rounded-xl border px-4 py-3 text-sm ${error ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200' : 'border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-900 dark:bg-cyan-950/30 dark:text-cyan-200'}`}>{error || notice}</div>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
+        <div className="xl:col-span-2 flex justify-end"><button type="button" onClick={() => setShowArchived(value => !value)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">{showArchived ? 'Hide archived' : 'Show archived'}</button></div>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
             <div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">{editing ? 'Edit announcement' : 'Create announcement'}</h2><p className="mt-1 text-xs text-slate-500">Draft first, then publish with a fresh admin step-up check.</p></div>
@@ -231,11 +248,11 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
 
         <section className="space-y-4">
           <div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Campaign library</h2><p className="text-xs text-slate-500">Manage publication lifecycle and timing</p></div><button onClick={() => void load()} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label="Refresh"><RefreshCw size={16}/></button></div>
-          {loading ? <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">Loading campaigns…</div> : items.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900"><BellRing className="mx-auto text-cyan-600" size={28}/><p className="mt-3 font-semibold text-slate-800 dark:text-white">No announcements yet</p><p className="mt-1 text-sm text-slate-500">Create your first customer update.</p></div> : items.map(item => (
+          {loading ? <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">Loading campaigns…</div> : items.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900"><BellRing className="mx-auto text-cyan-600" size={28}/><p className="mt-3 font-semibold text-slate-800 dark:text-white">No announcements yet</p><p className="mt-1 text-sm text-slate-500">Create your first customer update.</p></div> : items.filter(item => showArchived || item.status !== 'archived').map(item => (
             <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${statusStyle[item.status] || statusStyle.draft}`}>{item.status}</span><span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{item.type.replace('_',' ')} · {item.priority}</span></div><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><p className="mt-1 line-clamp-3 text-sm leading-5 text-slate-500 dark:text-slate-400">{item.message}</p></div><button onClick={() => beginEdit(item)} className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Edit</button></div>
               <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-slate-400"><span className="flex items-center gap-1"><CalendarClock size={12}/>{item.startsAt ? new Date(item.startsAt).toLocaleString() : 'Immediate'}</span><span>{item.targetPlatform.toUpperCase()}</span>{item.latestVersion && <span>Latest {item.latestVersion}</span>}{item.forceUpdate && <span className="font-semibold text-rose-600">Mandatory update</span>}</div>
-              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">{item.status !== 'published' && item.status !== 'archived' && <button onClick={() => beginAction(item.id,'publish')} className="flex-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0b2865]">Publish / schedule</button>}{item.status !== 'archived' && <button onClick={() => beginAction(item.id,'archive')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30">{['published','scheduled'].includes(item.status) ? 'Remove from live' : 'Archive'}</button>}</div>
+              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">{item.status !== 'published' && item.status !== 'archived' && <button onClick={() => beginAction(item.id,'publish')} className="flex-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0b2865]">Publish / schedule</button>}{item.status !== 'archived' && <button onClick={() => beginAction(item.id,'archive')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30">{['published','scheduled'].includes(item.status) ? 'Remove from live' : 'Archive'}</button>}{item.status === 'archived' && <button onClick={() => void permanentlyDeleteAnnouncement(item)} disabled={saving} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Delete permanently</button>}</div>
             </article>
           ))}
         </section>

@@ -70,6 +70,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState(true);
+  const [showArchived, setShowArchived] = useState(false);
   const [pendingArchive, setPendingArchive] = useState<Campaign | null>(null);
   const [archiveCode, setArchiveCode] = useState('');
   const [archivePassword, setArchivePassword] = useState('');
@@ -319,6 +320,21 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
     finally { setSaving(false); }
   }
 
+  async function permanentlyDeleteCampaign(item: Campaign) {
+    if (item.status !== 'ARCHIVED') return;
+    const credential = window.prompt(twoFactorEnabled ? 'Enter your current authenticator or recovery code.' : 'Enter your admin password.');
+    if (!credential) return;
+    if (!window.confirm(`Permanently delete “${item.title}”? This also deletes its campaign analytics and cannot be undone.`)) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`/api/experiences/campaigns/${encodeURIComponent(item.id)}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(twoFactorEnabled ? { stepUpCode: credential.trim() } : { stepUpPassword: credential }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.message || 'Could not permanently delete campaign.');
+      setNotice('Archived campaign permanently deleted.'); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Permanent deletion failed.'); }
+    finally { setSaving(false); }
+  }
+
   function stepUpPayload() {
     return twoFactorEnabled ? { stepUpCode: stepUp.trim() } : { stepUpPassword: password };
   }
@@ -489,7 +505,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]">
         <section className={cardClass}>
-          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">{editingId ? 'Edit campaign draft' : 'Create a campaign'}</h2><p className="mt-1 text-xs text-slate-500">{editingId ? 'Changes are saved to the draft; publishing still requires step-up authorization.' : 'New campaigns are drafts and never publish automatically.'}</p></div><button type="button" onClick={resetEditor} className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300" aria-label="Reset campaign editor">{editingId ? <X size={19}/> : <Plus size={19}/>}</button></div>
+          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">{editingId ? 'Edit campaign' : 'Create a campaign'}</h2><p className="mt-1 text-xs text-slate-500">{editingId ? 'Corrections are saved to this campaign. Business campaigns return to mandatory review.' : 'New campaigns are drafts and never publish automatically.'}</p></div><button type="button" onClick={resetEditor} className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300" aria-label="Reset campaign editor">{editingId ? <X size={19}/> : <Plus size={19}/>}</button></div>
           <form onSubmit={submitCampaign} className="space-y-4">
             <div><label className={labelClass}>Campaign headline</label><input required maxLength={100} className={inputClass} value={form.title} onChange={(e) => update('title', e.target.value)} placeholder="Discover something exceptional"/></div>
             <div><label className={labelClass}>Short description</label><input maxLength={240} className={inputClass} value={form.summary} onChange={(e) => update('summary', e.target.value)} placeholder="A concise customer-facing message"/></div>
@@ -648,15 +664,16 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       </div>
 
       <section className={cardClass}>
-        <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Campaign review & publishing queue</h2><p className="text-xs text-slate-500">External campaigns cannot publish until approved by an administrator.</p></div><button onClick={() => void load()} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Refresh"><RefreshCw size={17}/></button></div>
-        {loading ? <div className="py-10 text-center text-sm text-slate-500">Loading campaign records…</div> : campaigns.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-slate-700">No campaigns created yet.</div> : <div className="space-y-3">{campaigns.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+        <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Campaign review & publishing queue</h2><p className="text-xs text-slate-500">External campaigns cannot publish until approved by an administrator.</p></div><div className="flex items-center gap-2"><button type="button" onClick={() => setShowArchived((value) => !value)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">{showArchived ? "Hide archived" : "Show archived"}</button><button onClick={() => void load()} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Refresh"><RefreshCw size={17}/></button></div></div>
+        {loading ? <div className="py-10 text-center text-sm text-slate-500">Loading campaign records…</div> : campaigns.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-slate-700">No campaigns created yet.</div> : <div className="space-y-3">{campaigns.filter((item) => showArchived || item.status !== 'ARCHIVED').map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
           <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusClass(item.status)}`}>{item.status.replaceAll('_',' ')}</span></div><p className="mt-1 text-xs text-slate-500">{item.channel.replaceAll('_',' ')} · {item.style} · {item.presentation}</p><p className="mt-2 text-xs text-slate-500">{item.placements.map((p) => `${p.pageKey} / ${p.slotKey}`).join(' · ')}</p></div>
           <div className="flex flex-wrap gap-2">
-            {['ZANNYPAY','APPROVED_BUSINESS'].includes(item.channel) && ['DRAFT','PAUSED'].includes(item.status) && <button onClick={() => beginEdit(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Edit</button>}
+            {['ZANNYPAY','APPROVED_BUSINESS'].includes(item.channel) && !['ARCHIVED','EXPIRED','REJECTED','PENDING_REVIEW'].includes(item.status) && <button onClick={() => beginEdit(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Edit</button>}
             {item.status === 'PENDING_REVIEW' && <><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'CHANGES_REQUESTED')} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-900 dark:text-amber-300">Request changes</button><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
             {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button disabled={saving} onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
             {item.status === 'PUBLISHED' && <button disabled={saving} onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}
             {item.status !== 'ARCHIVED' && <button disabled={saving} onClick={() => { setPendingArchive(item); setArchiveCode(''); setArchivePassword(''); setArchiveError(''); }} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/>{['PUBLISHED','SCHEDULED'].includes(item.status) ? 'Remove from live' : 'Archive'}</button>}
+            {item.status === 'ARCHIVED' && <button disabled={saving} onClick={() => void permanentlyDeleteCampaign(item)} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Delete permanently</button>}
           </div></div>
         </article>)}</div>}
       </section>

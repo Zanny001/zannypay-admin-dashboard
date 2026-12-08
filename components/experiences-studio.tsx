@@ -174,22 +174,47 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
       let publicUrl = typeof upload?.publicUrl === 'string' ? upload.publicUrl : '';
       if (!publicUrl) throw new Error('Storage did not return a public media URL.');
       if (upload.method === 'PUT') {
-        if (typeof upload.uploadUrl !== 'string' || !upload.uploadUrl.startsWith('https://')) {
-          throw new Error('Storage returned an invalid secure upload URL.');
+        let uploadTarget: URL;
+        try {
+          uploadTarget = new URL(upload.uploadUrl);
+        } catch {
+          throw new Error('Storage returned an invalid upload URL. The upload was stopped before sending the file.');
         }
-        uploadStage = 'uploading the file directly to Cloudflare R2';
+        if (uploadTarget.protocol !== 'https:') {
+          throw new Error('Storage returned a non-HTTPS upload URL. The upload was stopped for security.');
+        }
+        uploadStage = 'uploading the file directly to object storage';
         let putResponse: Response;
         try {
-          putResponse = await fetch(upload.uploadUrl, {
+          putResponse = await fetch(uploadTarget.toString(), {
             method: 'PUT',
             headers: { 'Content-Type': file.type },
             body: file,
           });
-        } catch {
-          throw new Error('The browser could not reach Cloudflare R2. This usually means the R2 bucket CORS policy does not allow this exact Netlify admin origin, the PUT method, and the Content-Type header. The file was not uploaded.');
+        } catch (cause) {
+          const failure = cause instanceof Error ? cause : new Error('Unknown browser fetch failure');
+          const origin = typeof window !== 'undefined' ? window.location.origin : 'unknown';
+          throw new Error(
+            [
+              'The browser did not receive an HTTP response from object storage; the file was not uploaded.',
+              `Failure: ${failure.name}: ${failure.message}`,
+              `Dashboard origin: ${origin}`,
+              `Upload host: ${uploadTarget.host}`,
+              'This can be caused by an R2 CORS/preflight rejection, DNS/TLS failure, browser network blocking, or an unavailable storage endpoint. The browser error alone cannot identify which one.',
+              'Check the failed OPTIONS/PUT request in the browser Network panel. Do not share the full presigned URL or its query string.',
+            ].join('\\n'),
+          );
         }
         if (!putResponse.ok) {
-          throw new Error(`Cloudflare R2 rejected the upload (HTTP ${putResponse.status}). Check the R2 bucket CORS policy and the permissions on the R2 API token.`);
+          const responseDetails = (await putResponse.text().catch(() => '')).trim().slice(0, 500);
+          throw new Error(
+            [
+              `Object storage returned HTTP ${putResponse.status} ${putResponse.statusText}.`,
+              `Upload host: ${uploadTarget.host}`,
+              responseDetails ? `Storage response: ${responseDetails}` : '',
+              'The browser reached the storage endpoint, so inspect the response code/body and the presigned request permissions. Do not share the full presigned URL.',
+            ].filter(Boolean).join('\\n'),
+          );
         }
       } else if (upload.method === 'LOCAL') {
         uploadStage = 'reading the selected file for local storage';

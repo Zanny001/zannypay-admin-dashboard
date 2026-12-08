@@ -10,7 +10,7 @@ export async function POST(request: Request) {
       !payload ||
       typeof payload.dataUri !== 'string' ||
       payload.dataUri.length > Math.ceil(MAX_INLINE_IMAGE_BYTES * 4 / 3) + 128 ||
-      !/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(payload.dataUri)
+      !/^data:image[/](?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(payload.dataUri)
     ) {
       return NextResponse.json(
         { message: 'A JPEG, PNG or WebP image up to 2 MB is required for fallback upload.' },

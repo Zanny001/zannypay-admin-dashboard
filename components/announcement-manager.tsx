@@ -140,6 +140,7 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
     }
     setError('');
     setNotice('');
+    setSaving(true);
     try {
       const response = await fetch(`/api/announcements/${pendingAction.id}/${pendingAction.name}`, {
         method: 'POST',
@@ -155,6 +156,8 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Action failed.');
+    } finally {
+      setSaving(false);
     }
   }
 

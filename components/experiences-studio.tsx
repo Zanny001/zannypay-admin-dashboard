@@ -202,7 +202,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
               `Upload host: ${uploadTarget.host}`,
               'This can be caused by an R2 CORS/preflight rejection, DNS/TLS failure, browser network blocking, or an unavailable storage endpoint. The browser error alone cannot identify which one.',
               'Check the failed OPTIONS/PUT request in the browser Network panel. Do not share the full presigned URL or its query string.',
-            ].join('\\n'),
+            ].join('\n'),
           );
         }
         if (!putResponse.ok) {
@@ -213,7 +213,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
               `Upload host: ${uploadTarget.host}`,
               responseDetails ? `Storage response: ${responseDetails}` : '',
               'The browser reached the storage endpoint, so inspect the response code/body and the presigned request permissions. Do not share the full presigned URL.',
-            ].filter(Boolean).join('\\n'),
+            ].filter(Boolean).join('\n'),
           );
         }
       } else if (upload.method === 'LOCAL') {

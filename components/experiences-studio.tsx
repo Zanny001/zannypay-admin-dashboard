@@ -697,6 +697,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
         {merchants.length === 0 ? <p className="text-sm text-slate-500">No merchant profiles.</p> : <div className="space-y-2">{merchants.map((merchant) => <div key={merchant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div><div className="text-sm font-semibold text-slate-900 dark:text-white">{merchant.businessName}</div><div className="text-xs text-slate-500">{merchant.status.replaceAll('_',' ')}{merchant.ownerUserId ? ' · owner linked' : ' · no owner linked'}</div></div>{merchant.status === 'PENDING_REVIEW' && <div className="flex gap-2"><button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'approve')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'reject')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></div>}{merchant.status === 'APPROVED' && <button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'suspend')} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Suspend</button>}</div>)}</div>}
       </section>
       <dialog
+        role="alertdialog"
         ref={archiveDialogRef}
         aria-labelledby="campaign-archive-title"
         aria-describedby="campaign-archive-description"

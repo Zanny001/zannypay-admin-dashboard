@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, CheckCircle2, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck, ShoppingBag, Video,
+  Activity, CheckCircle2, Eye, ImagePlus, Pause, Play, Plus, RefreshCw, ShieldCheck, ShoppingBag, Video, Trash2,
   Sparkles, Store, X,
 } from 'lucide-react';
 
@@ -70,6 +70,11 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState(true);
+  const [pendingArchive, setPendingArchive] = useState<Campaign | null>(null);
+  const [archiveCode, setArchiveCode] = useState('');
+  const [archivePassword, setArchivePassword] = useState('');
+  const [archiveError, setArchiveError] = useState('');
+  const archiveDialogRef = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -100,6 +105,12 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const dialog = archiveDialogRef.current;
+    if (!dialog) return;
+    if (pendingArchive && !dialog.open) dialog.showModal();
+    if (!pendingArchive && dialog.open) dialog.close();
+  }, [pendingArchive]);
   const pendingCount = useMemo(() => campaigns.filter((item) => item.status === 'PENDING_REVIEW').length, [campaigns]);
   const publishedCount = useMemo(() => campaigns.filter((item) => item.status === 'PUBLISHED').length, [campaigns]);
   const mediaAssets = useMemo(() => campaigns.flatMap((campaign) => (campaign.assets || []).map((asset) => ({ ...asset, campaignId: campaign.id, campaignTitle: campaign.title }))), [campaigns]);
@@ -645,7 +656,7 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
             {item.status === 'PENDING_REVIEW' && <><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'CHANGES_REQUESTED')} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-900 dark:text-amber-300">Request changes</button><button disabled={saving} onClick={() => void campaignAction(item.id, 'review', 'REJECTED')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></>}
             {(item.status === 'DRAFT' || item.status === 'APPROVED' || item.status === 'SCHEDULED') && <button disabled={saving} onClick={() => void campaignAction(item.id, 'publish')} className="inline-flex items-center gap-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white"><Play size={13}/>Publish</button>}
             {item.status === 'PUBLISHED' && <button disabled={saving} onClick={() => void campaignAction(item.id, 'pause')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Pause size={13}/>Pause</button>}
-            {!['PUBLISHED','SCHEDULED','ARCHIVED'].includes(item.status) && <button disabled={saving} onClick={() => void campaignAction(item.id, 'archive')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Archive</button>}
+            {item.status !== 'ARCHIVED' && <button disabled={saving} onClick={() => { setPendingArchive(item); setArchiveCode(''); setArchivePassword(''); setArchiveError(''); }} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/>{['PUBLISHED','SCHEDULED'].includes(item.status) ? 'Remove from live' : 'Archive'}</button>}
           </div></div>
         </article>)}</div>}
       </section>
@@ -685,6 +696,60 @@ export function ExperiencesStudio({ twoFactorEnabled }: { twoFactorEnabled: bool
         <div className="mb-4 flex items-center gap-2"><Store className="text-cyan-600" size={19}/><div><h2 className="font-semibold text-slate-900 dark:text-white">Merchant approval queue</h2><p className="text-xs text-slate-500">Approved status allows campaign submission, not automatic campaign publication.</p></div></div>
         {merchants.length === 0 ? <p className="text-sm text-slate-500">No merchant profiles.</p> : <div className="space-y-2">{merchants.map((merchant) => <div key={merchant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div><div className="text-sm font-semibold text-slate-900 dark:text-white">{merchant.businessName}</div><div className="text-xs text-slate-500">{merchant.status.replaceAll('_',' ')}{merchant.ownerUserId ? ' · owner linked' : ' · no owner linked'}</div></div>{merchant.status === 'PENDING_REVIEW' && <div className="flex gap-2"><button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'approve')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Approve</button><button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'reject')} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white">Reject</button></div>}{merchant.status === 'APPROVED' && <button disabled={saving} onClick={() => void reviewMerchant(merchant.id, 'suspend')} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300">Suspend</button>}</div>)}</div>}
       </section>
+      <dialog
+        role="alertdialog"
+        ref={archiveDialogRef}
+        aria-labelledby="campaign-archive-title"
+        aria-describedby="campaign-archive-description"
+        onClose={() => { setPendingArchive(null); setArchiveCode(''); setArchivePassword(''); setArchiveError(''); }}
+        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-3xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/70 backdrop:backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+      >
+        {pendingArchive && (
+          <div className="p-6 sm:p-7">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"><Trash2 size={22}/></div>
+            <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Campaign lifecycle control</p>
+            <h2 id="campaign-archive-title" className="mt-2 text-xl font-bold tracking-tight">Remove this campaign?</h2>
+            <p id="campaign-archive-description" className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+              <strong className="text-slate-800 dark:text-slate-100">{pendingArchive.title}</strong> will stop appearing in customer experiences immediately. Its analytics, approvals and audit history will be retained in your archive.
+            </p>
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs leading-5 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/20 dark:text-rose-200">
+              Current status: <strong>{pendingArchive.status.replaceAll('_', ' ')}</strong>. This action is recorded in the administrator audit log.
+            </div>
+            <div className="mt-5">
+              <label className={labelClass}>{twoFactorEnabled ? 'Authenticator / recovery code' : 'Admin password'}</label>
+              {twoFactorEnabled ? (
+                <input autoComplete="one-time-code" inputMode="numeric" maxLength={8} className={inputClass} value={archiveCode} onChange={(event) => setArchiveCode(event.target.value.replace(/[^0-9A-Za-z]/g, '').slice(0, 8))} placeholder="Enter your current code"/>
+              ) : (
+                <input type="password" autoComplete="current-password" className={inputClass} value={archivePassword} onChange={(event) => setArchivePassword(event.target.value)} placeholder="Confirm your admin password"/>
+              )}
+            </div>
+            {archiveError && <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{archiveError}</p>}
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button autoFocus type="button" onClick={() => archiveDialogRef.current?.close()} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-500/20 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Keep campaign</button>
+              <button type="button" disabled={saving || (twoFactorEnabled ? !archiveCode.trim() : !archivePassword)} onClick={() => void (async () => {
+                if (!pendingArchive) return;
+                setSaving(true); setArchiveError('');
+                try {
+                  const credentials = twoFactorEnabled ? { stepUpCode: archiveCode.trim() } : { stepUpPassword: archivePassword };
+                  const response = await fetch(`/api/experiences/campaigns/${encodeURIComponent(pendingArchive.id)}/archive`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credentials),
+                  });
+                  const data = await response.json().catch(() => ({}));
+                  if (!response.ok) throw new Error(data?.message || 'Could not remove this campaign.');
+                  setNotice('Campaign removed from customer experiences. History retained.');
+                  setStepUp(''); setPassword('');
+                  archiveDialogRef.current?.close();
+                  await load();
+                } catch (cause) {
+                  setArchiveError(cause instanceof Error ? cause.message : 'Campaign removal failed.');
+                } finally { setSaving(false); }
+              })()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-rose-900/10 transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-500/25">
+                <Trash2 size={15}/>{saving ? 'Removing…' : 'Confirm removal'}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }

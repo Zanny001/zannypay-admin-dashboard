@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BellRing, CalendarClock, Megaphone, Plus, RefreshCw, Send, ShieldCheck, X } from 'lucide-react';
 
 type Announcement = {
@@ -41,6 +41,7 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
   const [pendingAction, setPendingAction] = useState<{ id: string; name: 'publish' | 'archive' } | null>(null);
   const [stepUpCode, setStepUpCode] = useState('');
   const [stepUpPassword, setStepUpPassword] = useState('');
+  const actionDialogRef = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,6 +59,13 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    const dialog = actionDialogRef.current;
+    if (!dialog) return;
+    if (pendingAction && !dialog.open) dialog.showModal();
+    if (!pendingAction && dialog.open) dialog.close();
+  }, [pendingAction]);
 
   function update<K extends keyof typeof emptyForm>(key: K, value: (typeof emptyForm)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -132,6 +140,7 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
     }
     setError('');
     setNotice('');
+    setSaving(true);
     try {
       const response = await fetch(`/api/announcements/${pendingAction.id}/${pendingAction.name}`, {
         method: 'POST',
@@ -140,13 +149,15 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || `Could not ${pendingAction.name} announcement.`);
-      setNotice(pendingAction.name === 'publish' ? 'Announcement scheduled or published.' : 'Announcement archived.');
+      setNotice(pendingAction.name === 'publish' ? 'Announcement scheduled or published.' : 'Announcement removed from customer feeds. Its administrative history is retained.');
       setPendingAction(null);
       setStepUpCode('');
       setStepUpPassword('');
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Action failed.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -224,32 +235,40 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
             <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${statusStyle[item.status] || statusStyle.draft}`}>{item.status}</span><span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{item.type.replace('_',' ')} · {item.priority}</span></div><h3 className="font-semibold text-slate-900 dark:text-white">{item.title}</h3><p className="mt-1 line-clamp-3 text-sm leading-5 text-slate-500 dark:text-slate-400">{item.message}</p></div><button onClick={() => beginEdit(item)} className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Edit</button></div>
               <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-slate-400"><span className="flex items-center gap-1"><CalendarClock size={12}/>{item.startsAt ? new Date(item.startsAt).toLocaleString() : 'Immediate'}</span><span>{item.targetPlatform.toUpperCase()}</span>{item.latestVersion && <span>Latest {item.latestVersion}</span>}{item.forceUpdate && <span className="font-semibold text-rose-600">Mandatory update</span>}</div>
-              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">{item.status !== 'published' && item.status !== 'archived' && <button onClick={() => beginAction(item.id,'publish')} className="flex-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0b2865]">Publish / schedule</button>}{item.status !== 'archived' && <button onClick={() => beginAction(item.id,'archive')} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Archive</button>}</div>
+              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">{item.status !== 'published' && item.status !== 'archived' && <button onClick={() => beginAction(item.id,'publish')} className="flex-1 rounded-lg bg-[#06194A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0b2865]">Publish / schedule</button>}{item.status !== 'archived' && <button onClick={() => beginAction(item.id,'archive')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30">{['published','scheduled'].includes(item.status) ? 'Remove from live' : 'Archive'}</button>}</div>
             </article>
           ))}
         </section>
       </div>
 
-      {pendingAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="announcement-step-up-title" className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+      <dialog
+        ref={actionDialogRef}
+        role="alertdialog"
+        aria-labelledby="announcement-step-up-title"
+        aria-describedby="announcement-step-up-description"
+        onClose={() => { setPendingAction(null); setStepUpCode(''); setStepUpPassword(''); }}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/65 backdrop:backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+      >
+        {pendingAction && (
+          <section className="p-6">
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300"><ShieldCheck size={23}/></div>
-            <h2 id="announcement-step-up-title" className="text-xl font-bold text-slate-900 dark:text-white">Confirm with step-up security</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{pendingAction.name === 'publish' ? 'Publishing makes this campaign visible to customers at its scheduled start time.' : 'Archiving removes this campaign from customer feeds.'} Re-authenticate to continue.</p>
+            <h2 id="announcement-step-up-title" className="text-xl font-bold text-slate-900 dark:text-white">{pendingAction.name === 'archive' ? 'Remove announcement from live?' : 'Publish announcement?'}</h2>
+            <p className="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-100">{items.find(item => item.id === pendingAction.id)?.title || 'Selected announcement'}</p>
+            <p id="announcement-step-up-description" className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{pendingAction.name === 'publish' ? 'Publishing makes this announcement visible to customers at its scheduled start time.' : 'This immediately removes the announcement from customer feeds while preserving its administrative record.'} Re-authenticate to continue.</p>
             <label className={`${labelClass} mt-5 block`}>{twoFactorEnabled ? 'Authenticator or recovery code' : 'Admin password'}</label>
             {twoFactorEnabled ? (
-              <input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={8} className={inputClass} value={stepUpCode} onChange={e => setStepUpCode(e.target.value.replace(/[^0-9A-Za-z]/g, '').slice(0, 8))} placeholder="Enter current code"/>
+              <input inputMode="numeric" autoComplete="one-time-code" maxLength={8} className={inputClass} value={stepUpCode} onChange={e => setStepUpCode(e.target.value.replace(/[^0-9A-Za-z]/g, '').slice(0, 8))} placeholder="Enter current code"/>
             ) : (
-              <input autoFocus type="password" autoComplete="current-password" className={inputClass} value={stepUpPassword} onChange={e => setStepUpPassword(e.target.value)} placeholder="Enter your admin password"/>
+              <input type="password" autoComplete="current-password" className={inputClass} value={stepUpPassword} onChange={e => setStepUpPassword(e.target.value)} placeholder="Enter your admin password"/>
             )}
             {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
             <div className="mt-5 flex gap-3">
-              <button type="button" onClick={() => { setPendingAction(null); setStepUpCode(''); setStepUpPassword(''); }} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cancel</button>
-              <button type="button" onClick={() => void confirmAction()} className="flex-1 rounded-xl bg-gradient-to-r from-[#087EB5] to-[#22B8E6] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-700/15">Confirm securely</button>
+              <button autoFocus type="button" onClick={() => actionDialogRef.current?.close()} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cancel</button>
+              <button type="button" disabled={saving} onClick={() => void confirmAction()} className="flex-1 rounded-xl bg-gradient-to-r from-[#087EB5] to-[#22B8E6] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-700/15 disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Working…' : pendingAction.name === 'archive' ? 'Remove securely' : 'Publish securely'}</button>
             </div>
           </section>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }

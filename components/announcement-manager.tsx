@@ -249,7 +249,8 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
         {pendingAction && (
           <section className="p-6">
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300"><ShieldCheck size={23}/></div>
-            <h2 id="announcement-step-up-title" className="text-xl font-bold text-slate-900 dark:text-white">Confirm with step-up security</h2>
+            <h2 id="announcement-step-up-title" className="text-xl font-bold text-slate-900 dark:text-white">{pendingAction.name === 'archive' ? 'Remove announcement from live?' : 'Publish announcement?'}</h2>
+            <p className="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-100">{items.find(item => item.id === pendingAction.id)?.title || 'Selected announcement'}</p>
             <p id="announcement-step-up-description" className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{pendingAction.name === 'publish' ? 'Publishing makes this announcement visible to customers at its scheduled start time.' : 'This immediately removes the announcement from customer feeds while preserving its administrative record.'} Re-authenticate to continue.</p>
             <label className={`${labelClass} mt-5 block`}>{twoFactorEnabled ? 'Authenticator or recovery code' : 'Admin password'}</label>
             {twoFactorEnabled ? (
@@ -260,7 +261,7 @@ export function AnnouncementManager({ twoFactorEnabled }: { twoFactorEnabled: bo
             {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
             <div className="mt-5 flex gap-3">
               <button autoFocus type="button" onClick={() => actionDialogRef.current?.close()} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cancel</button>
-              <button type="button" onClick={() => void confirmAction()} className="flex-1 rounded-xl bg-gradient-to-r from-[#087EB5] to-[#22B8E6] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-700/15">Confirm securely</button>
+              <button type="button" disabled={saving} onClick={() => void confirmAction()} className="flex-1 rounded-xl bg-gradient-to-r from-[#087EB5] to-[#22B8E6] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-700/15 disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Working…' : pendingAction.name === 'archive' ? 'Remove securely' : 'Publish securely'}</button>
             </div>
           </section>
         )}

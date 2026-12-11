@@ -60,7 +60,9 @@ export function PaystackOtpApprovalModal({
       // failed or uncertain request. The operator must enter fresh codes.
       setOtp('');
       setStepUp('');
-      const message = err instanceof ClientApiError ? err.message : 'Approval could not be confirmed. Check the transfer status before trying again.';
+      const message = err instanceof ClientApiError
+        ? err.message
+        : 'We could not confirm whether Paystack received the approval. The transfer may still be pending. Refresh its status before trying again, and do not create another payout.';
       setError(message);
     } finally {
       setSubmitting(false);
@@ -77,7 +79,7 @@ export function PaystackOtpApprovalModal({
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-800 dark:bg-cyan-500/10 dark:text-cyan-300">
               <ShieldCheck size={20} />
             </div>
             <div>
@@ -109,7 +111,7 @@ export function PaystackOtpApprovalModal({
               value={otp}
               onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
               required
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 font-mono text-sm tracking-[0.25em] text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 font-mono text-sm tracking-[0.25em] text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               placeholder="Enter code"
             />
           </div>
@@ -124,7 +126,7 @@ export function PaystackOtpApprovalModal({
               value={stepUp}
               onChange={(event) => setStepUp(event.target.value)}
               required
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               placeholder="Authenticator or recovery code"
             />
           </div>
@@ -134,7 +136,7 @@ export function PaystackOtpApprovalModal({
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={submitting || !otp || !stepUp}>
-              {submitting ? 'Checking with Paystack…' : 'Submit approval'}
+              {submitting ? 'Waiting for Paystack confirmation…' : 'Submit approval'}
             </Button>
           </div>
         </form>

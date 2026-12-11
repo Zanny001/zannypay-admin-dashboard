@@ -18,6 +18,43 @@ interface AuditEntry {
   admin: { name: string; email: string; role: string } | null;
 }
 
+function renderAuditMetadata(entry: AuditEntry) {
+  const metadata = entry.metadata;
+  if (!metadata || Object.keys(metadata).length === 0) return null;
+
+  if (entry.action === 'PAYSTACK_TRANSFER_INITIATION_REJECTED') {
+    const status =
+      typeof metadata.httpStatus === 'number'
+        ? `HTTP ${metadata.httpStatus}`
+        : 'HTTP status unavailable';
+    const category =
+      metadata.errorCategory === 'starter_business_restriction'
+        ? 'Paystack Starter-plan restriction'
+        : metadata.errorCategory === 'provider_rejected'
+          ? 'Provider rejected the instruction'
+          : 'Unclassified provider rejection';
+    const transferCode =
+      metadata.transferCodePresent === true
+        ? 'Provider transfer code present'
+        : metadata.transferCodePresent === false
+          ? 'No provider transfer code returned'
+          : null;
+
+    return (
+      <div className="mt-2 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+        <p><span className="font-medium text-slate-700 dark:text-slate-200">Paystack:</span> {category}</p>
+        <p>{status}{transferCode ? ` · ${transferCode}` : ''}</p>
+      </div>
+    );
+  }
+
+  return (
+    <pre className="tabular mt-1 max-w-xs overflow-x-auto text-xs text-slate-400 dark:text-slate-500">
+      {JSON.stringify(metadata)}
+    </pre>
+  );
+}
+
 export default function AuditLogsPage() {
   const [targetId, setTargetId] = useState('');
   const [logs, setLogs] = useState<AuditEntry[]>([]);
@@ -68,7 +105,7 @@ export default function AuditLogsPage() {
                   <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{new Date(l.createdAt).toLocaleString()}</td>
                   <td className="px-5 py-3">
                     {l.actorType === 'SYSTEM' ? (
-                      <Badge tone="navy">System (fraud engine)</Badge>
+                      <Badge tone="navy">System (automated)</Badge>
                     ) : (
                       <>
                         <p className="font-medium text-slate-800 dark:text-slate-100">{l.admin?.name || 'Unknown admin'}</p>
@@ -80,9 +117,7 @@ export default function AuditLogsPage() {
                   <td className="px-5 py-3">
                     <p className="text-slate-700 dark:text-slate-200">{l.targetType}</p>
                     <p className="tabular text-xs text-slate-400 dark:text-slate-500">{l.targetId}</p>
-                    {l.metadata && Object.keys(l.metadata).length > 0 && (
-                      <pre className="tabular mt-1 max-w-xs overflow-x-auto text-xs text-slate-400 dark:text-slate-500">{JSON.stringify(l.metadata)}</pre>
-                    )}
+                    {renderAuditMetadata(l)}
                   </td>
                   <td className="tabular px-5 py-3 text-slate-500 dark:text-slate-400">{l.ipAddress || '—'}</td>
                 </tr>

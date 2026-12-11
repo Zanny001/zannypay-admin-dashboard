@@ -153,14 +153,14 @@ export default function DiagnosticsPage() {
                     <span className="text-xs text-slate-400">{new Date(fault.createdAt).toLocaleString()}</span>
                   </div>
                   <p className="font-mono text-xs text-slate-500">Request ID: {faultText(fault.properties.requestId) || 'Unavailable'}</p>
-                  {(fault.properties.method || fault.properties.path || fault.properties.statusCode) && (
+                  {Boolean(fault.properties.method || fault.properties.path || fault.properties.statusCode) && (
                     <div className="flex flex-wrap gap-2 text-xs">
-                      {fault.properties.method && <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-slate-700 dark:bg-slate-800 dark:text-slate-200">{faultText(fault.properties.method)}</span>}
-                      {fault.properties.path && <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-slate-700 dark:bg-slate-800 dark:text-slate-200">{faultText(fault.properties.path)}</span>}
-                      {fault.properties.statusCode && <span className="rounded-md bg-rose-50 px-2 py-1 font-mono text-rose-700 dark:bg-rose-950 dark:text-rose-200">HTTP {faultText(fault.properties.statusCode)}</span>}
+                      {Boolean(fault.properties.method) && <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-slate-700 dark:bg-slate-800 dark:text-slate-200">{faultText(fault.properties.method)}</span>}
+                      {Boolean(fault.properties.path) && <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-slate-700 dark:bg-slate-800 dark:text-slate-200">{faultText(fault.properties.path)}</span>}
+                      {Boolean(fault.properties.statusCode) && <span className="rounded-md bg-rose-50 px-2 py-1 font-mono text-rose-700 dark:bg-rose-950 dark:text-rose-200">HTTP {faultText(fault.properties.statusCode)}</span>}
                     </div>
                   )}
-                  {(fault.properties.componentStack || fault.properties.stackTrace) && <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">{faultText(fault.properties.componentStack || fault.properties.stackTrace)}</pre>}
+                  {Boolean(fault.properties.componentStack || fault.properties.stackTrace) && <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">{faultText(fault.properties.componentStack || fault.properties.stackTrace)}</pre>}
                 </div>
               ))}
             </div>

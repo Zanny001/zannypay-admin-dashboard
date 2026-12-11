@@ -73,7 +73,27 @@ describe('PaystackOtpApprovalModal', () => {
       expect(otpInput.value).toBe('');
       expect(stepUpInput.value).toBe('');
     });
-    expect(await screen.findByText('Approval could not be confirmed. Check the transfer status before trying again.')).toBeInTheDocument();
+    expect(await screen.findByText('We could not confirm whether Paystack received the approval. The transfer may still be pending. Refresh its status before trying again, and do not create another payout.')).toBeInTheDocument();
+  });
+
+  it('returns an unconfirmed pending result to the transactions page without presenting it as success', async () => {
+    const result = {
+      success: false,
+      status: 'pending',
+      message: 'Approval was submitted, but Paystack has not confirmed the final status. Do not resubmit the payout.',
+    };
+    mockApiFetch.mockResolvedValue(result as any);
+    const { onComplete } = renderModal(true);
+
+    fireEvent.change(screen.getByLabelText('Paystack business approval code'), {
+      target: { value: '123456' },
+    });
+    fireEvent.change(screen.getByLabelText('Fresh authenticator code / recovery code'), {
+      target: { value: '654321' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit approval' }));
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith(result));
   });
 
   it('blocks approval when the admin has not enabled mandatory 2FA', async () => {

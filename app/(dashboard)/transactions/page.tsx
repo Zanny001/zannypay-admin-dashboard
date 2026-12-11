@@ -60,7 +60,7 @@ export default function TransactionsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [drawerTxnId, setDrawerTxnId] = useState<string | null>(null);
   const [paystackApprovalReference, setPaystackApprovalReference] = useState<string | null>(null);
-  const [approvalNotice, setApprovalNotice] = useState<string | null>(null);
+  const [approvalNotice, setApprovalNotice] = useState<{ kind: 'success' | 'warning'; message: string } | null>(null);
 
   const buildParams = useCallback(
     (targetPage?: number, targetSortDesc = sortDesc, includePagination = true) => {
@@ -224,9 +224,11 @@ export default function TransactionsPage() {
 
       {error && <ErrorBanner message={error} />}
       {approvalNotice && (
-        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-          {approvalNotice}
-          <button type="button" onClick={() => setApprovalNotice(null)} className="ml-3 font-medium underline">Dismiss</button>
+        <div role="status" aria-live="polite" className={approvalNotice.kind === 'success' ? 'rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-950 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-200' : 'rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200'}>
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-medium">{approvalNotice.message}</p>
+            <button type="button" onClick={() => setApprovalNotice(null)} className="shrink-0 font-medium underline">Dismiss</button>
+          </div>
         </div>
       )}
 
@@ -367,7 +369,15 @@ export default function TransactionsPage() {
           onClose={() => setPaystackApprovalReference(null)}
           onComplete={(result) => {
             setPaystackApprovalReference(null);
-            setApprovalNotice(result.message || (result.success ? 'Paystack confirmed the approval.' : 'Paystack has not confirmed the final status. Check the transaction before taking further action.'));
+            const status = String(result.status || '').toLowerCase();
+            const completed = result.success === true && ['completed', 'success'].includes(status);
+            const terminalFailure = ['failed', 'reversed', 'rejected', 'blocked', 'abandoned'].includes(status);
+            const fallback = completed
+              ? 'Paystack verified the transfer as completed. The transaction list is being refreshed.'
+              : terminalFailure
+                ? `Paystack confirmed the transfer status as ${status}. Review the refreshed transaction record before taking further action.`
+                : 'Paystack has not confirmed the final transfer status. The transaction remains under review. Do not submit another payout.';
+            setApprovalNotice({ kind: completed ? 'success' : 'warning', message: result.message || fallback });
             load();
           }}
         />
